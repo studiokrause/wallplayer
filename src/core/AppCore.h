@@ -1,0 +1,77 @@
+#pragma once
+#include <QObject>
+#include <QTimer>
+
+#include "core/Settings.h"
+
+class RenderThread;
+
+// Every button, shortcut and (later) remote command goes through AppCore::command().
+enum class Action {
+    PlayStop, Pause, Back, Forward, Previous, Next, Loop, VolumeUp, VolumeDown, Mute,
+    Playlist, Colour, Geometry, FullScreen, ToggleUi, Quit, MarkIn, MarkOut, ClearMarks
+};
+
+// The state of the program, without any window.
+class AppCore : public QObject {
+    Q_OBJECT
+public:
+    AppCore(Engine* engine, RenderThread* renderer, QObject* parent = nullptr);
+
+    Engine* engine() const { return engine_; }
+    RenderThread* renderer() const { return renderer_; }
+    Settings& settings() { return settings_; }
+
+    void command(Action action);
+
+    // Playlist
+    const QStringList& files() const { return files_; }
+    void setFiles(const QStringList& files, bool save = true);
+    void addPaths(const QStringList& paths);  // files and folders (with subfolders)
+    void playIndex(int index);
+    void start();  // plays the list from the beginning, if there is one
+    static bool isMedia(const QString& path);
+    static bool isPicture(const QString& path);  // a still image
+    void loadList(const QString& file);          // replaces the playlist
+    void saveList(const QString& file);
+
+    // Picture of the current output screen
+    void setScreenName(const QString& name);
+    const Picture& picture() const { return picture_; }
+    void setPicture(const Picture& picture);
+
+    // Keystone editing: the crosshair stands on the output while it is on.
+    void setKeystone(bool on);
+    bool keystone() const { return keystone_; }
+    int selectedCorner() const { return corner_; }
+    void pointerMoved(QPointF fraction);
+    void pointerPressed(QPointF fraction);  // takes the nearest corner
+    void pointerReleased() { dragging_ = false; }
+    void nudgeCorner(int dx, int dy, QSize outputPixels);
+
+    void setVolume(int percent);
+    void setLanguage(const QString& code);
+    void saveLater();
+    void saveNow();
+
+signals:
+    void changed();          // playback state, volume, loop
+    void playlistChanged();
+    void pictureChanged();
+    void uiRequested(Action action);
+
+private:
+    void applyView();
+    void mark(Action action);  // In and Out of the playing file
+
+    Engine* engine_;
+    RenderThread* renderer_;
+    Settings settings_;
+    QStringList files_;
+    Picture picture_;
+    QString screenName_;
+    bool keystone_ = false, dragging_ = false;
+    int corner_ = 0;
+    QPointF pointer_{0.5, 0.5};
+    QTimer saveTimer_;
+};

@@ -1,0 +1,51 @@
+#pragma once
+#include <QObject>
+#include <QPointer>
+#include <QWindow>
+
+#include "core/AppCore.h"
+#include "core/Thumbnailer.h"
+
+class AdjustPanel;
+class PanelWindow;
+class PlaylistView;
+class QScreen;
+class VideoWindow;
+
+// Decides which windows are on which screen and turns keys into actions.
+// One screen: video full screen, the bar and the panels lie on top of it (Tab).
+// Output on another screen: the control panel stays on the primary one.
+class Ui : public QObject {
+public:
+    Ui(VideoWindow* video, QObject* parent = nullptr);
+    ~Ui() override;
+    void attach(AppCore* core, Thumbnailer* thumbs);
+
+    void setOutput(QScreen* screen);
+    void askSecondScreen(QScreen* screen);
+    void showBar(bool on);
+    void showPlaylist(bool on);
+    void showAdjust(bool on, bool geometry);
+    bool dual() const;
+    QList<QWidget*> visibleWindows() const;  // for the screenshots
+    void setOffscreen(bool on) { offscreen_ = on; }
+    void forcePanel();                       // the panel although there is one screen (screenshots)
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
+private:
+    bool key(class QKeyEvent* e);
+    void perform(Action action);
+    void place();
+    QWidget* overlay(QWidget* content);
+
+    VideoWindow* video_;
+    AppCore* core_ = nullptr;
+    Thumbnailer* thumbs_ = nullptr;
+    QScreen* output_ = nullptr;
+    QWidget *bar_ = nullptr, *playlist_ = nullptr, *adjust_ = nullptr, *prompt_ = nullptr;
+    AdjustPanel* adjustPanel_ = nullptr;
+    PanelWindow* panel_ = nullptr;
+    bool offscreen_ = false, fullScreen_ = true;
+};

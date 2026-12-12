@@ -1,0 +1,69 @@
+#pragma once
+#include <QAbstractButton>
+#include <QSlider>
+#include <QWidget>
+
+enum class Icon { Play, Stop, Pause, Back, Forward, Previous, Next, Loop, VolumeUp, VolumeDown, Mute, Playlist, Colour,
+                  Geometry, FullScreen, Hide };
+
+// Icon, caption and keyboard shortcut in one button.
+class ControlButton : public QAbstractButton {
+public:
+    explicit ControlButton(QWidget* parent = nullptr);
+    void set(Icon icon, const QString& caption, const QString& shortcut);
+    void setAccent(const QColor& color);  // invalid = normal button
+    QSize sizeHint() const override { return {86, 66}; }
+
+protected:
+    void paintEvent(QPaintEvent*) override;
+    void enterEvent(QEnterEvent*) override { update(); }
+    void leaveEvent(QEvent*) override { update(); }
+
+private:
+    Icon icon_ = Icon::Play;
+    QString caption_, shortcut_;
+    QColor accent_;
+};
+
+// Slider with a round knob; the line in the middle of the knob marks the exact value.
+class Fader : public QSlider {
+public:
+    explicit Fader(QWidget* parent = nullptr);
+    void setOrigin(int value) { origin_ = value; }  // the fill starts here (the neutral value)
+
+protected:
+    void paintEvent(QPaintEvent*) override;
+    void mousePressEvent(QMouseEvent* e) override { pick(e); }
+    void mouseMoveEvent(QMouseEvent* e) override { pick(e); }
+    void mouseReleaseEvent(QMouseEvent*) override {}
+
+private:
+    void pick(QMouseEvent* e);
+    double x(int value) const;
+
+    int origin_ = 0;
+};
+
+// Position bar: click or drag to seek.
+class SeekBar : public QWidget {
+    Q_OBJECT
+public:
+    explicit SeekBar(QWidget* parent = nullptr);
+    // in, out: the part of the file that is played; out = 0 means up to the end.
+    void set(double position, double duration, double in = 0, double out = 0);
+    static QString time(double seconds);
+
+signals:
+    void seek(double seconds);
+
+protected:
+    void paintEvent(QPaintEvent*) override;
+    void mousePressEvent(QMouseEvent* e) override { pick(e); }
+    void mouseMoveEvent(QMouseEvent* e) override { pick(e); }
+
+private:
+    void pick(QMouseEvent* e);
+    QRect track() const;
+
+    double position_ = 0, duration_ = 0, in_ = 0, out_ = 0;
+};

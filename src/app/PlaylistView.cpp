@@ -1,0 +1,232 @@
+#include "app/PlaylistView.h"
+
+#include <QCheckBox>
+#include <QDragEnterEvent>
+#include <QMouseEvent>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QGridLayout>
+#include <QLabel>
+#include <QMimeData>
+#include <QPainter>
+#include <QPushButton>
+#include <QShortcut>
+#include <QStyledItemDelegate>
+#include <QVBoxLayout>
+
+#include "app/Theme.h"
+#include "app/Widgets.h"
+#include "core/Lang.h"
+
+namespace {
+constexpr int checkArea = 30;  // the checkbox column at the left of a row
+
+// Dragging one checked row takes all checked rows along.
+class List : public QListWidget {
+protected:
+    void startDrag(Qt::DropActions actions) override {
+        if (currentItem() && currentItem()->checkState() == Qt::Checked)
+            for (int i = 0; i < count(); ++i) item(i)->setSelected(item(i)->checkState() == Qt::Checked);
+        QListWidget::startDrag(actions);
+    }
+    void mouseDoubleClickEvent(QMouseEvent* e) override {
+        if (e->position().x() > checkArea) QListWidget::mouseDoubleClickEvent(e);
+    }
+};
+
+class RowDelegate : public QStyledItemDelegate {
+public:
+    RowDelegate(AppCore* core, Thumbnailer* thumbs, QObject* parent)
+        : QStyledItemDelegate(parent), core_(core), thumbs_(thumbs) {}
+
+    QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override { return {100, 62}; }
+
+    bool editorEvent(QEvent* e, QAbstractItemModel* model, const QStyleOptionViewItem& option,
+                     const QModelIndex& index) override {
+        if (e->type() != QEvent::MouseButtonPress && e->type() != QEvent::MouseButtonRelease) return false;
+        if (static_cast<QMouseEvent*>(e)->position().x() > option.rect.left() + checkArea) return false;
+        if (e->type() == QEvent::MouseButtonRelease) {
+            const bool checked = index.data(Qt::CheckStateRole).toInt() == Qt::Checked;
+            model->setData(index, checked ? Qt::Unchecked : Qt::Checked, Qt::CheckStateRole);
+        }
+        return true;
+    }
+
+    void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+        const QString file = index.data(Qt::UserRole).toString();
+        const Thumbnailer::Item item = thumbs_->item(file);
+        const bool current = index.row() == core_->engine()->index();
+        const QRect r = option.rect;
+        p->save();
+        if (option.state & QStyle::State_Selected) p->fillRect(r, QColor(0x4a, 0x4a, 0x4a));
+        if (current) p->fillRect(QRect(r.left(), r.top(), 3, r.height()), Theme::green);
+        const QRectF box(r.left() + 10, r.center().y() - 7, 14, 14);
+        const bool checked = index.data(Qt::CheckStateRole).toInt() == Qt::Checked;
+        p->setRenderHint(QPainter::Antialiasing);
+        p->setPen(checked ? Theme::orange : Theme::t3);
+        p->setBrush(checked ? Theme::orange : Theme::field);
+        p->drawRoundedRect(box, 2, 2);
+        if (checked) {
+            p->setPen(QPen(QColor(0x15, 0x15, 0x15), 2));
+            p->drawPolyline(QPolygonF{box.topLeft() + QPointF(3, 7), box.topLeft() + QPointF(6, 10),
+                                      box.topLeft() + QPointF(11, 4)});
+        }
+        const QRect thumb(r.left() + checkArea + 2, r.top() + 5, 92, 52);
+        p->fillRect(thumb, Qt::black);
+        if (!item.image.isNull()) {
+            const QImage scaled = item.image.scaled(thumb.size(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            p->drawImage(thumb.center() - QPoint(scaled.width() / 2, scaled.height() / 2), scaled);
+        }
+        const int x = thumb.right() + 10, w = r.right() - x - 8;
+        p->setPen(item.failed ? Theme::red : QColor(0xf0, 0xf0, 0xf0));
+        p->setFont(Theme::font(12, QFont::DemiBold));
+        const QString name = QStringLiteral("%1.  %2").arg(index.row() + 1).arg(QFileInfo(file).fileName());
+        p->drawText(QRect(x, r.top() + 10, w, 20), Qt::AlignVCenter, p->fontMetrics().elidedText(name, Qt::ElideMiddle, w));
+        p->setPen(Theme::t2);
+        p->setFont(Theme::font(11));
+        QString length = item.seconds > 0 ? SeekBar::time(item.seconds) : QString();
+        const Trim trim = core_->settings().trims.value(file);
+        if (trim.in > 0 || trim.out > 0) {  // only this part is played
+            const double out = trim.out > 0 ? trim.out : item.seconds;
+            length = QStringLiteral("IN %1   OUT %2").arg(SeekBar::time(trim.in), SeekBar::time(out));
+            p->setPen(Theme::orange);
+        }
+        p->drawText(QRect(x, r.top() + 32, w, 18), Qt::AlignVCenter, length);
+        p->fillRect(QRect(r.left(), r.bottom(), r.width(), 1), QColor(0x26, 0x26, 0x26));
+        p->restore();
+    }
+
+private:
+    AppCore* core_;
+    Thumbnailer* thumbs_;
+};
+}  // namespace
+
+PlaylistView::PlaylistView(AppCore* core, Thumbnailer* thumbs, QWidget* parent)
+    : QWidget(parent), core_(core), thumbs_(thumbs) {
+    setObjectName("side");
+    setAttribute(Qt::WA_StyledBackground);
+    setAcceptDrops(true);
+    auto* column = new QVBoxLayout(this);
+    column->setContentsMargins(0, 0, 0, 0);
+    column->setSpacing(0);
+    auto* title = new QLabel(T("Playlist"));
+    title->setFont(Theme::font(13, QFont::Bold));
+    title->setContentsMargins(12, 8, 12, 8);
+    auto* head = new QHBoxLayout;
+    head->setContentsMargins(0, 0, 10, 0);
+    head->addWidget(title);
+    head->addStretch();
+    all_ = new QCheckBox(T("Select all"));
+    all_->setFocusPolicy(Qt::NoFocus);
+    head->addWidget(all_);
+    column->addLayout(head);
+
+    list_ = new List;
+    list_->setItemDelegate(new RowDelegate(core_, thumbs_, list_));
+    list_->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    list_->setDragDropMode(QAbstractItemView::InternalMove);
+    list_->setFocusPolicy(Qt::ClickFocus);
+    column->addWidget(list_, 1);
+    auto* hint = new QLabel(T("Drag files or folders here"));
+    hint->setObjectName("dim");
+    hint->setAlignment(Qt::AlignCenter);
+    hint->setContentsMargins(4, 4, 4, 0);
+    column->addWidget(hint);
+
+    auto* grid = new QGridLayout;
+    grid->setContentsMargins(8, 6, 8, 8);
+    grid->setSpacing(4);
+    column->addLayout(grid);
+    const auto button = [this, grid](const char* text, int row, int col, auto action) {
+        auto* b = new QPushButton(T(text));
+        b->setFocusPolicy(Qt::NoFocus);
+        grid->addWidget(b, row, col);
+        connect(b, &QPushButton::clicked, this, action);
+    };
+    button("Add files", 0, 0, [this] { core_->addPaths(QFileDialog::getOpenFileNames(this)); });
+    button("Add folder", 0, 1, [this] {
+        const QString dir = QFileDialog::getExistingDirectory(this);
+        if (!dir.isEmpty()) core_->addPaths({dir});
+    });
+    button("Remove from list", 1, 0, [this] { removeSelected(); });
+    button("Clear list", 1, 1, [this] { core_->setFiles({}); });
+    button("Save list", 2, 0, [this] {
+        const QString file = QFileDialog::getSaveFileName(this, {}, {}, "M3U8 (*.m3u8)");
+        if (!file.isEmpty()) core_->saveList(file);
+    });
+    button("Load list", 2, 1, [this] {
+        const QString file = QFileDialog::getOpenFileName(this, {}, {}, "M3U8 (*.m3u8 *.m3u)");
+        if (!file.isEmpty()) core_->loadList(file);
+    });
+
+    connect(all_, &QCheckBox::clicked, this, [this](bool on) {
+        for (int i = 0; i < list_->count(); ++i) list_->item(i)->setCheckState(on ? Qt::Checked : Qt::Unchecked);
+    });
+    connect(list_, &QListWidget::itemChanged, this, [this] { updateAll(); });
+    connect(list_, &QListWidget::itemDoubleClicked, this,
+            [this](QListWidgetItem* item) { core_->playIndex(list_->row(item)); });
+    // The order is read after the move has finished, not from inside it.
+    connect(list_->model(), &QAbstractItemModel::rowsMoved, this, [this] { QTimer::singleShot(0, this, [this] { storeOrder(); }); });
+    auto* del = new QShortcut(QKeySequence::Delete, list_);
+    connect(del, &QShortcut::activated, this, [this] { removeSelected(); });
+    connect(core_, &AppCore::playlistChanged, this, [this] { rebuild(); });
+    connect(core_, &AppCore::changed, this, [this] { list_->viewport()->update(); });
+    connect(thumbs_, &Thumbnailer::done, this, [this] { list_->viewport()->update(); });
+    rebuild();
+}
+
+void PlaylistView::rebuild() {
+    // The checks stay with their files when the list is reordered or shortened.
+    QHash<QString, int> checked;
+    for (int i = 0; i < list_->count(); ++i)
+        if (list_->item(i)->checkState() == Qt::Checked) ++checked[list_->item(i)->data(Qt::UserRole).toString()];
+    list_->clear();
+    for (const QString& file : core_->files()) {
+        auto* item = new QListWidgetItem(list_);
+        item->setData(Qt::UserRole, file);
+        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+        const bool was = checked.value(file) > 0;
+        if (was) --checked[file];
+        item->setCheckState(was ? Qt::Checked : Qt::Unchecked);
+    }
+    updateAll();
+}
+
+void PlaylistView::updateAll() {
+    bool every = list_->count() > 0;
+    for (int i = 0; i < list_->count(); ++i)
+        if (list_->item(i)->checkState() != Qt::Checked) every = false;
+    all_->setChecked(every);
+}
+
+void PlaylistView::storeOrder() {
+    QStringList files;
+    for (int i = 0; i < list_->count(); ++i) files << list_->item(i)->data(Qt::UserRole).toString();
+    core_->setFiles(files);
+}
+
+// The checked rows; without any check, the highlighted ones.
+void PlaylistView::removeSelected() {
+    bool checks = false;
+    for (int i = 0; i < list_->count(); ++i)
+        if (list_->item(i)->checkState() == Qt::Checked) checks = true;
+    QStringList files;
+    for (int i = 0; i < list_->count(); ++i) {
+        const QListWidgetItem* item = list_->item(i);
+        if (!(checks ? item->checkState() == Qt::Checked : item->isSelected())) files << item->data(Qt::UserRole).toString();
+    }
+    if (files.size() != list_->count()) core_->setFiles(files);
+}
+
+void PlaylistView::dragEnterEvent(QDragEnterEvent* e) {
+    if (e->mimeData()->hasUrls()) e->acceptProposedAction();
+}
+
+void PlaylistView::dropEvent(QDropEvent* e) {
+    QStringList paths;
+    for (const QUrl& url : e->mimeData()->urls())
+        if (url.isLocalFile()) paths << url.toLocalFile();
+    core_->addPaths(paths);
+    e->acceptProposedAction();
+}

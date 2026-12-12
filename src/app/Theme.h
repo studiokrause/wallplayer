@@ -1,0 +1,59 @@
+#pragma once
+#include <QColor>
+#include <QFont>
+#include <QString>
+
+// Colours and type as in ISO Recorder and ISO GrowingPlayer.
+namespace Theme {
+inline const QColor bg{0x1f, 0x1f, 0x1f}, bar{0x26, 0x26, 0x26}, field{0x1a, 0x1a, 0x1a}, edge{0x15, 0x15, 0x15},
+    button{0x33, 0x33, 0x33}, hover{0x3c, 0x3c, 0x3c}, t1{0xd6, 0xd6, 0xd6}, t2{0x9d, 0x9d, 0x9d}, t3{0x6e, 0x6e, 0x6e},
+    red{0xe0, 0x24, 0x2b}, amber{0xf2, 0xa5, 0x16}, green{0x1f, 0xae, 0x52}, orange{0xe8, 0x84, 0x2a};
+
+inline QFont font(int px, QFont::Weight weight = QFont::Normal) {
+    QFont f;
+    f.setFamilies({QStringLiteral("Open Sans"), QStringLiteral("Segoe UI")});
+    f.setPixelSize(px);
+    f.setWeight(weight);
+    return f;
+}
+
+inline QString styleSheet() {
+    return QStringLiteral(R"(
+QWidget { background:#1f1f1f; color:#d6d6d6; font-family:"Open Sans","Segoe UI"; font-size:12px; }
+QToolTip { background:#141414; color:#d6d6d6; border:1px solid #3b3b3b; }
+#bar, #bar QWidget { background:#262626; }
+#bar QPushButton { background:#333; }
+#bar QPushButton:hover { background:#3c3c3c; }
+#bar QPushButton:checked { background:#e8842a; color:#151515; }
+#header { background:#262626; border-bottom:1px solid #151515; }
+#header QWidget, #side, #side QWidget { background:#262626; }
+#cell { border-right:1px solid #151515; }
+QLabel { background:transparent; }
+QLabel#cap { font-size:10px; font-weight:700; color:#6e6e6e; }
+QLabel#tc { font-size:34px; color:#f0f0f0; }
+QLabel#big { font-size:18px; color:#f0f0f0; }
+QLabel#dim { color:#9d9d9d; font-size:11px; }
+QPushButton { background:#333; border:1px solid #151515; color:#d6d6d6; font-size:11px; font-weight:600;
+              min-height:24px; padding:0 10px; border-radius:2px; }
+QPushButton:hover { background:#3c3c3c; }
+QPushButton:checked { background:#e8842a; color:#151515; }
+QGroupBox { background:transparent; border:1px solid #3a3a3a; border-radius:3px; margin-top:8px; padding-top:6px; }
+QGroupBox::title { subcontrol-origin:margin; left:10px; padding:0 4px; color:#9d9d9d; font-size:11px; font-weight:700; }
+QSlider { background:transparent; }
+QListWidget { background:#1a1a1a; border:0; outline:0; }
+QListWidget::item { border-bottom:1px solid #262626; }
+QListWidget::item:selected { background:#4a4a4a; }
+QComboBox { background:#1a1a1a; border:1px solid #3a3a3a; border-radius:2px; padding:0 8px; min-height:22px; }
+QComboBox QAbstractItemView { background:#1a1a1a; border:1px solid #3a3a3a; selection-background-color:#4a4a4a; }
+QCheckBox { background:transparent; spacing:6px; }
+QCheckBox::indicator { width:13px; height:13px; background:#1a1a1a; border:1px solid #6e6e6e; border-radius:2px; }
+QCheckBox::indicator:checked { background:#e8842a; border-color:#e8842a; }
+QTabWidget::pane { border:0; border-top:1px solid #151515; }
+QTabBar::tab { background:#262626; color:#9d9d9d; padding:7px 18px; font-weight:600; border:0; }
+QTabBar::tab:selected { color:#f0f0f0; border-bottom:2px solid #e8842a; }
+QScrollBar:vertical { background:#0b0b0b; width:10px; }
+QScrollBar::handle:vertical { background:#3b3b3b; min-height:30px; }
+QScrollBar::add-line, QScrollBar::sub-line { height:0; }
+)");
+}
+}  // namespace Theme

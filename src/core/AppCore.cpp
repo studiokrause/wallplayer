@@ -1,0 +1,248 @@
+#include "core/AppCore.h"
+
+#include <QCollator>
+#include <QDir>
+#include <QDirIterator>
+#include <QFileInfo>
+#include <algorithm>
+#include <cmath>
+
+#include "core/Lang.h"
+#include "media/MpvPlayer.h"
+#include "render/RenderThread.h"
+
+AppCore::AppCore(Engine* engine, RenderThread* renderer, QObject* parent)
+    : QObject(parent), engine_(engine), renderer_(renderer) {
+    settings_.load();
+    Lang::set(settings_.language);
+    engine_->setLoop(settings_.loop);
+    engine_->setVolume(settings_.volume);
+    engine_->setMuted(settings_.muted);
+    files_ = Settings::readPlaylist(Settings::profileDir() + "/playlist.m3u8", &settings_.trims);
+    engine_->setTrims(settings_.trims);
+    connect(engine_, &Engine::changed, this, &AppCore::changed);
+    saveTimer_.setSingleShot(true);
+    saveTimer_.setInterval(500);
+    connect(&saveTimer_, &QTimer::timeout, this, &AppCore::saveNow);
+}
+
+void AppCore::saveLater() { saveTimer_.start(); }
+
+void AppCore::saveNow() {
+    saveTimer_.stop();
+    settings_.pictures.insert(screenName_, picture_);
+    settings_.save();
+}
+
+void AppCore::command(Action action) {
+    switch (action) {
+    case Action::PlayStop:
+        if (!engine_->playing())
+            start();
+        else if (engine_->paused())
+            engine_->setPaused(false);
+        else
+            engine_->stop();
+        break;
+    case Action::Pause:
+        if (engine_->playing()) engine_->setPaused(!engine_->paused());
+        break;
+    case Action::Back: engine_->seekBy(-5); break;
+    case Action::Forward: engine_->seekBy(5); break;
+    case Action::MarkIn:
+    case Action::MarkOut:
+    case Action::ClearMarks: mark(action); break;
+    case Action::Previous: engine_->previous(); break;
+    case Action::Next: engine_->next(); break;
+    case Action::Loop:
+        settings_.loop = static_cast<Engine::Loop>((static_cast<int>(settings_.loop) + 1) % 3);
+        engine_->setLoop(settings_.loop);
+        saveLater();
+        emit changed();
+        break;
+    case Action::VolumeUp: setVolume(settings_.volume + 5); break;
+    case Action::VolumeDown: setVolume(settings_.volume - 5); break;
+    case Action::Mute:
+        settings_.muted = !settings_.muted;
+        engine_->setMuted(settings_.muted);
+        saveLater();
+        emit changed();
+        break;
+    default: emit uiRequested(action); break;
+    }
+}
+
+void AppCore::mark(Action action) {
+    const QString file = engine_->file();
+    if (file.isEmpty() || isPicture(file)) return;
+    const double at = engine_->current()->position();
+    Trim trim = settings_.trims.value(file);
+    if (action == Action::MarkIn) {
+        trim.in = at;
+        if (trim.out > 0 && trim.out < at + 0.2) trim.out = 0;
+    } else if (action == Action::MarkOut) {
+        if (at < 0.2) return;  // nothing would be left to play
+        if (trim.in > at - 0.2) trim.in = 0;
+        trim.out = at;
+    } else {
+        trim = {};
+    }
+    if (trim.in > 0 || trim.out > 0)
+        settings_.trims.insert(file, trim);
+    else
+        settings_.trims.remove(file);
+    engine_->setTrim(file, trim);
+    saveList(Settings::profileDir() + "/playlist.m3u8");
+    saveLater();
+    emit changed();
+}
+
+void AppCore::loadList(const QString& file) {
+    const QStringList files = Settings::readPlaylist(file, &settings_.trims);
+    engine_->setTrims(settings_.trims);
+    setFiles(files);
+    saveLater();
+    start();
+}
+
+void AppCore::saveList(const QString& file) { Settings::writePlaylist(file, files_, settings_.trims); }
+
+bool AppCore::isPicture(const QString& path) {
+    static const QStringList extensions{"jpg", "jpeg", "png", "bmp", "webp", "tif", "tiff"};
+    return extensions.contains(QFileInfo(path).suffix().toLower());
+}
+
+void AppCore::setVolume(int percent) {
+    settings_.volume = std::clamp(percent, 0, 100);
+    engine_->setVolume(settings_.volume);
+    saveLater();
+    emit changed();
+}
+
+void AppCore::setLanguage(const QString& code) {
+    settings_.language = code;
+    Lang::set(code);
+    saveLater();
+}
+
+bool AppCore::isMedia(const QString& path) {
+    static const QStringList extensions{"mp4", "mov", "mkv", "avi", "webm", "m4v", "mpg", "mpeg", "ts",  "m2ts", "mts",
+                                        "wmv", "flv", "mxf", "ogv", "gif",  "jpg", "jpeg", "png", "bmp", "webp", "tif",
+                                        "tiff"};
+    return extensions.contains(QFileInfo(path).suffix().toLower());
+}
+
+void AppCore::addPaths(const QStringList& paths) {
+    QCollator natural;
+    natural.setNumericMode(true);
+    natural.setCaseSensitivity(Qt::CaseInsensitive);
+    QStringList added;
+    for (const QString& path : paths) {
+        const QFileInfo info(path);
+        if (info.isDir()) {
+            QStringList found;
+            QDirIterator it(path, QDir::Files, QDirIterator::Subdirectories);
+            while (it.hasNext()) {
+                // Absolute: the saved playlist lives in another folder.
+                const QString file = QFileInfo(it.next()).absoluteFilePath();
+                if (isMedia(file)) found << file;
+            }
+            std::sort(found.begin(), found.end(), natural);
+            added << found;
+        } else if (info.suffix().compare("m3u8", Qt::CaseInsensitive) == 0 ||
+                   info.suffix().compare("m3u", Qt::CaseInsensitive) == 0) {
+            added << Settings::readPlaylist(path, &settings_.trims);
+        } else if (info.isFile() && isMedia(path)) {
+            added << info.absoluteFilePath();
+        }
+    }
+    if (added.isEmpty()) return;
+    engine_->setTrims(settings_.trims);
+    const bool wasEmpty = files_.isEmpty();
+    setFiles(files_ + added);
+    if (wasEmpty) start();
+}
+
+void AppCore::setFiles(const QStringList& files, bool save) {
+    files_ = files;
+    if (save) saveList(Settings::profileDir() + "/playlist.m3u8");
+    engine_->setFiles(files_);
+    emit playlistChanged();
+    emit changed();
+}
+
+void AppCore::playIndex(int index) { engine_->play(files_, index); }
+void AppCore::start() { engine_->play(files_, 0); }
+
+void AppCore::setScreenName(const QString& name) {
+    if (!screenName_.isEmpty()) settings_.pictures.insert(screenName_, picture_);
+    screenName_ = name;
+    picture_ = settings_.pictures.value(name);
+    applyView();
+    emit pictureChanged();
+}
+
+void AppCore::setPicture(const Picture& picture) {
+    picture_ = picture;
+    applyView();
+    saveLater();
+    emit pictureChanged();
+}
+
+void AppCore::setKeystone(bool on) {
+    keystone_ = on;
+    dragging_ = false;
+    pointer_ = picture_.geometry.corners[corner_];
+    applyView();
+    emit pictureChanged();
+}
+
+void AppCore::pointerMoved(QPointF fraction) {
+    if (!keystone_) return;
+    pointer_ = fraction;
+    if (dragging_) {
+        Picture p = picture_;
+        p.geometry.corners[corner_] = fraction;
+        setPicture(p);
+    } else {
+        applyView();
+    }
+}
+
+void AppCore::pointerPressed(QPointF fraction) {
+    if (!keystone_) return;
+    double best = 1e9;
+    for (int i = 0; i < 4; ++i) {
+        const QPointF d = picture_.geometry.corners[i] - fraction;
+        const double distance = std::hypot(d.x(), d.y());
+        if (distance < best) {
+            best = distance;
+            corner_ = i;
+        }
+    }
+    // Only a click near the corner drags it, so a stray click cannot wreck the setup.
+    dragging_ = best < 0.08;
+    pointer_ = fraction;
+    applyView();
+    emit pictureChanged();
+}
+
+void AppCore::nudgeCorner(int dx, int dy, QSize outputPixels) {
+    if (!keystone_ || outputPixels.isEmpty()) return;
+    Picture p = picture_;
+    QPointF& c = p.geometry.corners[corner_];
+    c += QPointF(double(dx) / outputPixels.width(), double(dy) / outputPixels.height());
+    pointer_ = c;
+    setPicture(p);
+}
+
+void AppCore::applyView() {
+    render::ViewParams v;
+    v.geometry = picture_.geometry;
+    v.color = picture_.color;
+    v.filter = picture_.filter;
+    v.supersample = picture_.supersample;
+    v.crosshair = keystone_ && settings_.crosshair;
+    v.crosshairPos = pointer_;
+    renderer_->setParams(v);
+}

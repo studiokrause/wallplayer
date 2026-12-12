@@ -1,0 +1,70 @@
+#include <QTest>
+
+#include "render/Geometry.h"
+
+using namespace geom;
+
+static bool near(QPointF a, QPointF b) { return std::hypot(a.x() - b.x(), a.y() - b.y()) < 1e-9; }
+
+class GeometryTest : public QObject {
+    Q_OBJECT
+private slots:
+    void cornersMapToQuad() {
+        const std::array<QPointF, 4> q{QPointF(10, 20), QPointF(900, 5), QPointF(1000, 700), QPointF(0, 600)};
+        const Mat3 m = squareToQuad(q);
+        const std::array<QPointF, 4> unit{QPointF(0, 0), QPointF(1, 0), QPointF(1, 1), QPointF(0, 1)};
+        for (int i = 0; i < 4; ++i) QVERIFY(near(m.map(unit[i]), q[i]));
+    }
+
+    void inverseReturnsToSquare() {
+        const Mat3 m = squareToQuad({QPointF(0.1, 0.05), QPointF(0.95, 0), QPointF(1, 1), QPointF(0, 0.9)});
+        Mat3 inv;
+        QVERIFY(invert(m, inv));
+        QVERIFY(near(inv.map(m.map({0.3, 0.7})), {0.3, 0.7}));
+    }
+
+    void perspectiveIsNotBilinear() {
+        // Trapezoid: the centre of the square must land on the crossing of the diagonals.
+        const Mat3 m = squareToQuad({QPointF(1, 0), QPointF(3, 0), QPointF(4, 2), QPointF(0, 2)});
+        QVERIFY(near(m.map({0.5, 0.5}), {2, 2.0 / 3}));
+    }
+
+    void rotationMovesCorners() {
+        Geometry g;
+        g.rotation = 90;  // clockwise: the top-left of the screen shows the bottom-left of the source
+        const Mat3 m = pictureToSource(g);
+        QVERIFY(near(m.map({0, 0}), {0, 1}));
+        QVERIFY(near(m.map({1, 0}), {0, 0}));
+        g.rotation = 270;
+        QVERIFY(near(pictureToSource(g).map({0, 0}), {1, 0}));
+    }
+
+    void flipAfterRotation() {
+        Geometry g;
+        g.flipH = true;
+        QVERIFY(near(pictureToSource(g).map({0, 0}), {1, 0}));
+        g.rotation = 90;  // mirror of the rotated picture: screen top-left shows source top-left
+        QVERIFY(near(pictureToSource(g).map({0, 0}), {0, 0}));
+    }
+
+    void cropLimitsSource() {
+        Geometry g;
+        g.cropLeft = 0.1;
+        g.cropTop = 0.2;
+        g.cropRight = 0.3;
+        g.cropBottom = 0.1;
+        const Mat3 m = pictureToSource(g);
+        QVERIFY(near(m.map({0, 0}), {0.1, 0.2}));
+        QVERIFY(near(m.map({1, 1}), {0.7, 0.9}));
+    }
+
+    void containKeepsAspect() {
+        Geometry g;
+        QCOMPARE(fitRect(g, {1920, 1080}, {1080, 1920}), QRectF(0, 656.25, 1080, 607.5));
+        g.rotation = 90;
+        QCOMPARE(fitRect(g, {1920, 1080}, {1080, 1920}), QRectF(0, 0, 1080, 1920));
+    }
+};
+
+QTEST_APPLESS_MAIN(GeometryTest)
+#include "geometry_test.moc"

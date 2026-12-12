@@ -1,0 +1,148 @@
+#include "core/Settings.h"
+
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QFileInfo>
+#include <QSaveFile>
+#include <algorithm>
+
+namespace {
+QJsonObject toJson(const Picture& p) {
+    const geom::Geometry& g = p.geometry;
+    QJsonArray corners;
+    for (const QPointF& c : g.corners) corners << c.x() << c.y();
+    return {
+        {"crop", QJsonArray{g.cropLeft, g.cropTop, g.cropRight, g.cropBottom}},
+        {"rotation", g.rotation},
+        {"flipH", g.flipH},
+        {"flipV", g.flipV},
+        {"fit", static_cast<int>(g.fit)},
+        {"corners", corners},
+        {"black", p.color.black},
+        {"white", p.color.white},
+        {"gamma", p.color.gamma},
+        {"contrast", p.color.contrast},
+        {"saturation", p.color.saturation},
+        {"filter", static_cast<int>(p.filter)},
+        {"supersample", p.supersample},
+    };
+}
+
+// The file can be edited by hand, so every value is limited to what the program can show.
+Picture fromJson(const QJsonObject& o) {
+    Picture p;
+    geom::Geometry& g = p.geometry;
+    const auto number = [&o](const char* name, double fallback, double low, double high) {
+        return std::clamp(o.value(QLatin1String(name)).toDouble(fallback), low, high);
+    };
+    const QJsonArray crop = o.value("crop").toArray();
+    if (crop.size() == 4) {
+        double* values[] = {&g.cropLeft, &g.cropTop, &g.cropRight, &g.cropBottom};
+        for (int i = 0; i < 4; ++i) *values[i] = std::clamp(crop[i].toDouble(), 0.0, 0.45);
+    }
+    g.rotation = static_cast<int>(number("rotation", 0, 0, 270)) / 90 * 90;
+    g.flipH = o.value("flipH").toBool();
+    g.flipV = o.value("flipV").toBool();
+    g.fit = static_cast<geom::Geometry::Fit>(static_cast<int>(number("fit", 0, 0, 2)));
+    const QJsonArray corners = o.value("corners").toArray();
+    if (corners.size() == 8)
+        for (int i = 0; i < 4; ++i) g.corners[i] = {corners[i * 2].toDouble(), corners[i * 2 + 1].toDouble()};
+    p.color.black = float(number("black", 0, 0, 0.5));
+    p.color.white = float(number("white", 1, 0.5, 1));
+    p.color.gamma = float(number("gamma", 1, 0.3, 3));
+    p.color.contrast = float(number("contrast", 1, 0, 2));
+    p.color.saturation = float(number("saturation", 1, 0, 2));
+    p.filter = static_cast<render::Filter>(static_cast<int>(number("filter", 1, 0, 4)));
+    p.supersample = o.value("supersample").toBool();
+    return p;
+}
+}  // namespace
+
+QString Settings::profileDir() {
+    QString dir = qEnvironmentVariable("WALLPLAYER_PROFILE");
+    if (dir.isEmpty()) dir = qEnvironmentVariable("APPDATA") + "/WallPlayer";
+    QDir().mkpath(dir);
+    return dir;
+}
+
+void Settings::load() {
+    QFile file(profileDir() + "/settings.json");
+    if (!file.open(QIODevice::ReadOnly)) return;
+    const QJsonObject o = QJsonDocument::fromJson(file.readAll()).object();
+    language = o.value("language").toString(language);
+    volume = std::clamp(o.value("volume").toInt(volume), 0, 100);
+    muted = o.value("muted").toBool(muted);
+    loop = static_cast<Engine::Loop>(std::clamp(o.value("loop").toInt(static_cast<int>(loop)), 0, 2));
+    crosshair = o.value("crosshair").toBool(crosshair);
+    secondScreen = static_cast<SecondScreen>(std::clamp(o.value("secondScreen").toInt(), 0, 2));
+    outputScreen = o.value("outputScreen").toString();
+    const QJsonObject marks = o.value("trims").toObject();
+    for (auto it = marks.begin(); it != marks.end(); ++it) {
+        const QJsonArray a = it.value().toArray();
+        const Trim t{std::max(0.0, a.at(0).toDouble()), std::max(0.0, a.at(1).toDouble())};
+        if (t.out == 0 || t.out > t.in) trims.insert(it.key(), t);
+    }
+    const QJsonObject screens = o.value("screens").toObject();
+    for (auto it = screens.begin(); it != screens.end(); ++it) pictures.insert(it.key(), fromJson(it.value().toObject()));
+}
+
+void Settings::save() const {
+    QJsonObject screens;
+    for (auto it = pictures.begin(); it != pictures.end(); ++it) screens.insert(it.key(), toJson(it.value()));
+    QJsonObject marks;
+    for (auto it = trims.begin(); it != trims.end(); ++it) marks.insert(it.key(), QJsonArray{it->in, it->out});
+    const QJsonObject o{
+        {"trims", marks},
+        {"language", language},
+        {"volume", volume},
+        {"muted", muted},
+        {"loop", static_cast<int>(loop)},
+        {"crosshair", crosshair},
+        {"secondScreen", static_cast<int>(secondScreen)},
+        {"outputScreen", outputScreen},
+        {"screens", screens},
+    };
+    QSaveFile file(profileDir() + "/settings.json");  // an interrupted write keeps the old file
+    if (!file.open(QIODevice::WriteOnly)) return;
+    file.write(QJsonDocument(o).toJson());
+    file.commit();
+}
+
+QStringList Settings::readPlaylist(const QString& path, QHash<QString, Trim>* trims) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    const QDir base = QFileInfo(path).absoluteDir();
+    QStringList files;
+    Trim trim;
+    for (const QByteArray& raw : file.readAll().split('\n')) {
+        QString line = QString::fromUtf8(raw).trimmed();
+        if (line.startsWith(QChar(0xFEFF))) line.remove(0, 1);
+        if (line.startsWith("#EXTVLCOPT:start-time=")) {
+            trim.in = std::max(0.0, line.section('=', 1).toDouble());
+        } else if (line.startsWith("#EXTVLCOPT:stop-time=")) {
+            trim.out = std::max(0.0, line.section('=', 1).toDouble());
+        } else if (!line.isEmpty() && !line.startsWith('#')) {
+            files << QDir::cleanPath(base.absoluteFilePath(line));
+            if (trims && (trim.in > 0 || trim.out > 0) && (trim.out == 0 || trim.out > trim.in))
+                trims->insert(files.last(), trim);
+            trim = {};
+        }
+    }
+    return files;
+}
+
+bool Settings::writePlaylist(const QString& path, const QStringList& files, const QHash<QString, Trim>& trims) {
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly)) return false;
+    file.write("#EXTM3U\n");
+    for (const QString& f : files) {
+        const Trim t = trims.value(f);
+        if (t.in > 0) file.write("#EXTVLCOPT:start-time=" + QByteArray::number(t.in, 'f', 3) + '\n');
+        if (t.out > 0) file.write("#EXTVLCOPT:stop-time=" + QByteArray::number(t.out, 'f', 3) + '\n');
+        file.write(QDir::toNativeSeparators(f).toUtf8() + '\n');
+    }
+    return file.commit();
+}

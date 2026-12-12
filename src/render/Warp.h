@@ -1,0 +1,47 @@
+#pragma once
+#include <QPointF>
+#include <QSize>
+#include <QString>
+#include <d3d11.h>
+#include <wrl/client.h>
+
+#include "render/Geometry.h"
+
+namespace render {
+
+enum class Filter { Nearest = 0, Bilinear, CatmullRom, Mitchell, Lanczos3 };
+
+struct Color {
+    float black = 0.f;  // input level shown as black
+    float white = 1.f;  // input level shown as white
+    float gamma = 1.f;
+    float contrast = 1.f;
+    float saturation = 1.f;
+};
+
+struct ViewParams {
+    geom::Geometry geometry;
+    Color color;
+    Filter filter = Filter::Bilinear;
+    bool supersample = false;
+    bool crosshair = false;
+    QPointF crosshairPos;  // screen fractions
+};
+
+// Draws the video texture to the output with crop, rotation, flip, corner pin, filter and colour
+// in a single pass, so the picture is resampled only once.
+class Warp {
+public:
+    bool init(ID3D11Device* device, QString* error);
+    // Draws into the given target. A null video means a black screen.
+    void draw(ID3D11DeviceContext* context, ID3D11RenderTargetView* target, ID3D11ShaderResourceView* video,
+              QSize videoSize, QSize screen, const ViewParams& params);
+
+private:
+    Microsoft::WRL::ComPtr<ID3D11VertexShader> vertex_;
+    Microsoft::WRL::ComPtr<ID3D11PixelShader> pixel_;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> constants_;
+    Microsoft::WRL::ComPtr<ID3D11SamplerState> sampler_;
+};
+
+}  // namespace render

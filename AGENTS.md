@@ -1,0 +1,35 @@
+# WallPlayer: notes for the next contributor or model
+
+The owner writes in Polish and is answered in Polish. Everything in the repository is in English.
+
+## What it is
+
+A full screen video player for projectors on Windows. C++20, Qt 6 Widgets, libmpv rendering through
+Direct3D 11 into textures, one HLSL shader for geometry and colour.
+
+## Rules agreed with the owner
+
+- The repository `studiokrause/wallplayer` is **private** until the owner says otherwise.
+- Commits as `studiokrause <15332134+studiokrause@users.noreply.github.com>`, messages in English without
+  Polish characters. No private e-mail address anywhere. Authors: "Studio Krause + Claude".
+- Release descriptions start with:
+  `> **Always check for the latest version** - we keep fixing bugs and adding new features: [all releases](https://github.com/studiokrause/wallplayer/releases)`
+- Versions from 0.1, tags `vx.y`.
+- Every visible string goes through `T("…")` with a row in `src/core/Lang.cpp` (EN, PL, DE, ES, IT, FR).
+- No splash screen. The look follows ISO Recorder and ISO GrowingPlayer.
+- New screens, icons and promo art are shown to the owner before they are used.
+- Screenshots use only material that may be published. Image generation costs credits.
+
+## Layout
+
+- `src/media` one mpv instance; `src/core` two-instance engine, state, settings, translations, thumbnails;
+  `src/render` render thread and shader; `src/app` windows and widgets.
+- `src/app/Shots.cpp`: `WallPlayer --screen 1 --mute --shots <dir> <media folder>` saves pictures of the
+  interface without taking the keyboard. `--log <file> --seconds n` measures playback.
+
+## Pitfalls
+
+- The OpenGL render API of mpv is far too slow on Intel graphics; keep Direct3D 11.
+- A file already open in the standby player is rewound, not reopened.
+- Setting an Out point at the playing position must not reach mpv's `end` at once.
+- A screen other than the primary one switches the interface to two-screen mode.

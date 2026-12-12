@@ -1,0 +1,247 @@
+#include "app/Ui.h"
+
+#include <QApplication>
+#include <QHBoxLayout>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QPushButton>
+#include <QScreen>
+#include <QTimer>
+#include <QVBoxLayout>
+
+#include "app/AdjustPanel.h"
+#include "app/ControlBar.h"
+#include "app/PanelWindow.h"
+#include "app/PlaylistView.h"
+#include "app/Shortcuts.h"
+#include "app/Theme.h"
+#include "app/VideoWindow.h"
+#include "core/Lang.h"
+#include "render/RenderThread.h"
+
+Ui::Ui(VideoWindow* video, QObject* parent) : QObject(parent), video_(video) {}
+
+Ui::~Ui() {
+    qApp->removeEventFilter(this);
+    for (QWidget* w : {bar_, playlist_, adjust_, prompt_, static_cast<QWidget*>(panel_)}) delete w;
+}
+
+// A frameless window that lies on the video without resizing it.
+QWidget* Ui::overlay(QWidget* content) {
+    auto* window = new QWidget(nullptr, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+    auto* layout = new QVBoxLayout(window);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(content);
+    window->setAttribute(Qt::WA_ShowWithoutActivating);
+    if (offscreen_) window->setAttribute(Qt::WA_DontShowOnScreen);
+    return window;
+}
+
+void Ui::attach(AppCore* core, Thumbnailer* thumbs) {
+    core_ = core;
+    thumbs_ = thumbs;
+    video_->attach(core);
+    bar_ = overlay(new ControlBar(core_, true));
+    playlist_ = overlay(new PlaylistView(core_, thumbs_));
+    adjustPanel_ = new AdjustPanel(core_);
+    adjust_ = overlay(adjustPanel_);
+    connect(core_, &AppCore::uiRequested, this, [this](Action a) { perform(a); });
+    qApp->installEventFilter(this);
+}
+
+bool Ui::dual() const { return panel_ && panel_->isVisible(); }
+
+void Ui::setOutput(QScreen* screen) {
+    output_ = screen;
+    core_->setScreenName(screen->name());
+    video_->setScreen(screen);
+    video_->setGeometry(screen->geometry());
+    video_->show();
+    // Screenshots of the one-screen interface can be taken on any monitor.
+    if (screen != QGuiApplication::primaryScreen() && !offscreen_) {
+        for (QWidget* w : {bar_, playlist_, adjust_}) w->hide();
+        forcePanel();
+    } else if (panel_) {
+        panel_->hide();
+        core_->renderer()->setPreview(false);
+    }
+    place();
+}
+
+void Ui::forcePanel() {
+    if (!panel_) {
+        panel_ = new PanelWindow(core_, thumbs_);
+        if (offscreen_) panel_->setAttribute(Qt::WA_DontShowOnScreen);
+    }
+    panel_->setOutput(output_);
+    core_->renderer()->setPreview(true);
+    if (offscreen_) {
+        panel_->show();
+    } else {
+        panel_->setGeometry(QGuiApplication::primaryScreen()->availableGeometry().adjusted(40, 60, -40, -40));
+        panel_->showMaximized();
+    }
+}
+
+void Ui::place() {
+    if (!output_) return;
+    const QRect s = output_->geometry();
+    const int barHeight = bar_->sizeHint().height();
+    bar_->setGeometry(s.left(), s.bottom() + 1 - barHeight, s.width(), barHeight);
+    const int top = s.top() + 24, height = s.height() - barHeight - 48;
+    playlist_->setGeometry(s.right() + 1 - 400 - 24, top, 400, height);
+    adjust_->setGeometry(s.left() + 24, s.bottom() + 1 - barHeight - 24 - 330, 640, 330);
+}
+
+void Ui::showBar(bool on) {
+    place();
+    bar_->setVisible(on);
+    if (!on) {
+        showPlaylist(false);
+        showAdjust(false, false);
+    }
+    video_->setCursor(on ? Qt::ArrowCursor : Qt::BlankCursor);
+    if (!offscreen_) video_->requestActivate();
+}
+
+void Ui::showPlaylist(bool on) {
+    place();
+    playlist_->setVisible(on);
+}
+
+void Ui::showAdjust(bool on, bool geometry) {
+    place();
+    if (on) geometry ? adjustPanel_->showGeometry() : adjustPanel_->showColour();
+    adjust_->setVisible(on);
+    core_->setKeystone(on && geometry);
+    // In keystone mode the crosshair on the output is the pointer.
+    video_->setCursor(on && geometry && core_->settings().crosshair ? Qt::BlankCursor
+                      : bar_->isVisible()                           ? Qt::ArrowCursor
+                                                                    : Qt::BlankCursor);
+}
+
+void Ui::perform(Action action) {
+    switch (action) {
+    case Action::ToggleUi:
+        if (!dual()) showBar(!bar_->isVisible());
+        break;
+    case Action::Playlist:
+        if (dual()) break;  // always visible there
+        if (!bar_->isVisible()) showBar(true);
+        showPlaylist(!playlist_->isVisible());
+        break;
+    case Action::Colour:
+    case Action::Geometry: {
+        const bool geometry = action == Action::Geometry;
+        if (dual()) {
+            panel_->showAdjust(geometry && !core_->keystone());
+            break;
+        }
+        if (!bar_->isVisible()) showBar(true);
+        const bool open = adjust_->isVisible() && adjustPanel_->currentIndex() == (geometry ? 1 : 0);
+        showAdjust(!open, geometry);
+        break;
+    }
+    case Action::FullScreen:
+        if (dual()) break;  // the projector stays full screen
+        fullScreen_ = !fullScreen_;
+        video_->setFlag(Qt::FramelessWindowHint, fullScreen_);
+        video_->setGeometry(fullScreen_ ? output_->geometry() : output_->availableGeometry().adjusted(160, 120, -160, -120));
+        break;
+    case Action::Quit:
+        core_->saveNow();
+        qApp->quit();
+        break;
+    default: break;
+    }
+}
+
+bool Ui::key(QKeyEvent* e) {
+    if (e->key() == Qt::Key_Escape) {  // closes panels only, never leaves full screen
+        if (dual()) core_->setKeystone(false);
+        else if (adjust_->isVisible()) showAdjust(false, false);
+        else if (playlist_->isVisible()) showPlaylist(false);
+        return true;
+    }
+    if (core_->keystone()) {
+        const int step = e->modifiers() & Qt::ShiftModifier ? 10 : 1;
+        const QSize pixels = output_->size() * output_->devicePixelRatio();
+        switch (e->key()) {
+        case Qt::Key_Left: core_->nudgeCorner(-step, 0, pixels); return true;
+        case Qt::Key_Right: core_->nudgeCorner(step, 0, pixels); return true;
+        case Qt::Key_Up: core_->nudgeCorner(0, -step, pixels); return true;
+        case Qt::Key_Down: core_->nudgeCorner(0, step, pixels); return true;
+        default: break;
+        }
+    }
+    const QKeySequence pressed(e->keyCombination().toCombined() & ~int(Qt::KeypadModifier));
+    for (const Shortcuts::Entry& s : Shortcuts::all())
+        if (s.key == pressed) {
+            core_->command(s.action);
+            return true;
+        }
+    return false;
+}
+
+bool Ui::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() != QEvent::KeyPress) return false;
+    // Widgets and the video window only; dialogs keep their own keys.
+    if (!watched->isWidgetType() && watched != video_) return false;
+    if (QApplication::activeModalWidget()) return false;
+    return key(static_cast<QKeyEvent*>(event));
+}
+
+void Ui::askSecondScreen(QScreen* screen) {
+    auto* content = new QWidget;
+    content->setObjectName("bar");
+    content->setAttribute(Qt::WA_StyledBackground);
+    auto* column = new QVBoxLayout(content);
+    column->setContentsMargins(24, 18, 24, 18);
+    auto* title = new QLabel(T("Second screen detected"));
+    title->setFont(Theme::font(17, QFont::Bold));
+    const QSize size = screen->size() * screen->devicePixelRatio();
+    auto* details = new QLabel(QStringLiteral("%1, %2 × %3, %4")
+                                   .arg(screen->model().isEmpty() ? screen->name() : screen->model())
+                                   .arg(size.width())
+                                   .arg(size.height())
+                                   .arg(size.width() >= size.height() ? T("landscape") : T("portrait")));
+    details->setObjectName("dim");
+    column->addWidget(title);
+    column->addWidget(details);
+    column->addSpacing(6);
+    column->addWidget(new QLabel(T("Move the picture there?")));
+    auto* buttons = new QHBoxLayout;
+    column->addLayout(buttons);
+    buttons->addStretch();
+    const auto add = [&](const char* text, bool move, Settings::SecondScreen remember) {
+        auto* b = new QPushButton(T(text));
+        b->setFocusPolicy(Qt::NoFocus);
+        buttons->addWidget(b);
+        connect(b, &QPushButton::clicked, this, [this, screen, move, remember] {
+            core_->settings().secondScreen = remember;
+            if (move) core_->settings().outputScreen = screen->name();
+            core_->saveLater();
+            prompt_->hide();
+            if (move) setOutput(screen);
+        });
+    };
+    add("Yes", true, Settings::SecondScreen::Ask);
+    add("Always", true, Settings::SecondScreen::Always);
+    add("No", false, Settings::SecondScreen::Ask);
+    delete prompt_;
+    prompt_ = overlay(content);
+    prompt_->adjustSize();
+    // The question is asked while the picture is still on the primary screen.
+    const QRect s = output_->geometry();
+    prompt_->resize(std::max(420, prompt_->width()), prompt_->height());
+    prompt_->move(s.center() - prompt_->rect().center());
+    prompt_->show();
+    video_->setCursor(Qt::ArrowCursor);
+}
+
+QList<QWidget*> Ui::visibleWindows() const {
+    QList<QWidget*> windows;
+    for (QWidget* w : {bar_, playlist_, adjust_, prompt_})
+        if (w && w->isVisible()) windows << w;
+    return windows;
+}
