@@ -19,6 +19,7 @@ struct Constants {
     float gammaValue, contrast, saturation;
     int filterMode;
     int supersample, crosshair, hasVideo, unused;
+    float cornerPos[2];  // the picture corner, output pixels
 };
 
 const char* kShader = R"(
@@ -31,6 +32,7 @@ cbuffer Constants : register(b0) {
     float gammaValue, contrast, saturation;
     int filterMode;
     int supersample, crosshair, hasVideo, unused;
+    float2 cornerPos;
 };
 Texture2D video : register(t0);
 SamplerState linearClamp : register(s0);
@@ -118,6 +120,11 @@ float3 grade(float3 c) {
     return saturate(lerp(float3(luma, luma, luma), c, saturation));
 }
 
+bool onCross(float2 offset) {
+    float2 d = abs(offset);
+    return d.x < 1.0 || d.y < 1.0 || length(d) < 5.0;
+}
+
 float4 pixelMain(float4 position : SV_Position) : SV_Target {
     float2 pixel = position.xy;  // top-left origin
     float3 color = 0.0;
@@ -134,8 +141,9 @@ float4 pixelMain(float4 position : SV_Position) : SV_Target {
         if (s.a > 0.0) color = grade(s.rgb / s.a) * s.a;
     }
     if (crosshair) {
-        float2 d = abs(pixel - crosshairPos);
-        if (d.x < 1.0 || d.y < 1.0 || length(d) < 5.0) color = float3(1.0, 0.88, 0.0);
+        // Red marks where the picture really ends, yellow the corner that is being moved (on top).
+        if (hasVideo && onCross(pixel - cornerPos)) color = float3(1.0, 0.12, 0.1);
+        if (onCross(pixel - crosshairPos)) color = float3(1.0, 0.88, 0.0);
     }
     return float4(color, 1.0);
 }
@@ -201,6 +209,9 @@ void Warp::draw(ID3D11DeviceContext* context, ID3D11RenderTargetView* target, ID
     if (hasVideo) {
         const float rect[4] = {float(fit.x() / w), float(fit.y() / h), float(fit.width() / w), float(fit.height() / h)};
         std::memcpy(c.fitRect, rect, sizeof rect);
+        const QPointF corner = geom::pictureCorner(g, videoSize, screen, params.crosshairCorner);
+        c.cornerPos[0] = float(corner.x());
+        c.cornerPos[1] = float(corner.y());
     }
     c.crosshairPos[0] = float(params.crosshairPos.x() * w);
     c.crosshairPos[1] = float(params.crosshairPos.y() * h);

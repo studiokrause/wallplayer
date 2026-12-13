@@ -81,6 +81,19 @@ private slots:
         g.fit = Geometry::Fit::Stretch;
         QCOMPARE(fitRect(g, {100, 100}, {1920, 1080}), QRectF(480, -270, 960, 1620));
     }
+
+    void pictureCornerFollowsThePin() {
+        Geometry g;
+        const QSizeF screen(1920, 1080);
+        QVERIFY(near(pictureCorner(g, {1920, 1080}, screen, 2), {1920, 1080}));  // fills the screen
+        g.scaleX = 0.5;
+        QVERIFY(near(pictureCorner(g, {1920, 1080}, screen, 0), {480, 0}));
+        QVERIFY(near(pictureCorner(g, {1920, 1080}, screen, 1), {1440, 0}));
+        g.scaleX = 1;
+        g.corners = {QPointF(0.1, 0.1), QPointF(0.9, 0), QPointF(1, 1), QPointF(0, 0.8)};
+        for (int i = 0; i < 4; ++i)  // a picture that fills the screen ends at the pinned corners
+            QVERIFY(near(pictureCorner(g, {1920, 1080}, screen, i), {g.corners[i].x() * 1920, g.corners[i].y() * 1080}));
+    }
 };
 
 QTEST_APPLESS_MAIN(GeometryTest)

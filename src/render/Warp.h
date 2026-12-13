@@ -26,6 +26,7 @@ struct ViewParams {
     bool supersample = false;
     bool crosshair = false;
     QPointF crosshairPos;  // screen fractions
+    int crosshairCorner = 0;  // the picture corner that gets the red crosshair
 };
 
 // Draws the video texture to the output with crop, rotation, flip, corner pin, filter and colour

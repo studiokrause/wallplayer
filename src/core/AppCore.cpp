@@ -324,5 +324,6 @@ void AppCore::applyView() {
     v.supersample = picture_.supersample;
     v.crosshair = keystone_ && settings_.crosshair;
     v.crosshairPos = pointer_;
+    v.crosshairCorner = corner_;
     renderer_->setParams(v);
 }

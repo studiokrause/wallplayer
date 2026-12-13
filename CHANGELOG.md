@@ -2,6 +2,8 @@
 
 ## 1.1 - not released yet
 
+- A second, red crosshair in the corner of the picture itself; the yellow one is still the one that is
+  dragged.
 - "Scale horizontal" and "scale vertical" sliders in the geometry panel.
 - A settings window (Ctrl+,), opened by a button before "Close": interface language, what to do with a second
   screen, how long a picture stays on screen, folder for the file windows, see-through or solid bar and

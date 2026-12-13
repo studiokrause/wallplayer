@@ -98,6 +98,17 @@ inline QRectF fitRect(const Geometry& g, QSizeF video, QSizeF screen) {
     return {QPointF((screen.width() - r.width()) / 2, (screen.height() - r.height()) / 2), r};
 }
 
+// Where a corner of the picture itself lands on the screen, in pixels, corner pin included. The picture
+// reaches the pinned corner only when it fills the screen. Corners are counted as the pinned ones.
+inline QPointF pictureCorner(const Geometry& g, QSizeF video, QSizeF screen, int corner) {
+    const QRectF fit = fitRect(g, video, screen);
+    const QPointF flat((corner == 1 || corner == 2 ? fit.right() : fit.left()) / screen.width(),
+                       (corner >= 2 ? fit.bottom() : fit.top()) / screen.height());
+    std::array<QPointF, 4> quad = g.corners;
+    for (QPointF& c : quad) c = {c.x() * screen.width(), c.y() * screen.height()};
+    return squareToQuad(quad).map(flat);
+}
+
 // Maps a point of the shown picture (0..1, top-left origin) to the source picture (0..1).
 inline Mat3 pictureToSource(const Geometry& g) {
     // Undo flip (applied last on screen), then rotation, then place into the crop window.
