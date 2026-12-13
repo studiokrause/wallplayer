@@ -86,6 +86,8 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent) : QWidget(
     // Where the picture goes: one button for every connected monitor.
     row->addSpacing(10);
     for (Action a : {Action::Monitor1, Action::Monitor2, Action::Monitor3, Action::Monitor4}) add(row, a);
+    row->addSpacing(10);
+    add(row, Action::Quit);
     row->addStretch();
 
     connect(core_, &AppCore::changed, this, &ControlBar::refresh);
@@ -120,6 +122,7 @@ void ControlBar::refresh() {
         QString caption;
         QColor accent;
         switch (action) {
+        case Action::Quit: icon = Icon::Close; caption = T("Close"); break;
         case Action::OpenFiles: icon = Icon::Open; caption = T("Open"); break;
         case Action::PlayStop:
             icon = playing && !paused ? Icon::Stop : Icon::Play;

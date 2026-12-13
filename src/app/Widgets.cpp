@@ -88,6 +88,11 @@ void paintIcon(QPainter& p, Icon icon, QPointF c, const QColor& color) {
                 p.drawLine(QPointF(sx * 9, sy * 7), QPointF(sx * 9, sy * 3));
             }
         break;
+    case Icon::Close:
+        p.setPen(QPen(color, 2.4, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(QPointF(-7, -7), QPointF(7, 7));
+        p.drawLine(QPointF(-7, 7), QPointF(7, -7));
+        break;
     case Icon::Open:  // a folder
         p.setPen(line);
         p.setBrush(Qt::NoBrush);

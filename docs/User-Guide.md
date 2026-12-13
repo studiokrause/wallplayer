@@ -65,7 +65,7 @@ to the primary one.
 | Ctrl+O | open files |
 | Ctrl+1 … Ctrl+4 | move the picture to that monitor |
 | Tab | show or hide the controls |
-| Ctrl+Q | quit |
+| Alt+F4 / Ctrl+Q | close the program (also the "Close" button) |
 
 ## Playlist
 

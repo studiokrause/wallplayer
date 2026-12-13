@@ -34,6 +34,9 @@ public:
     void setOutput(QScreen* screen);
     void showAdjust(bool geometry);
 
+protected:
+    void closeEvent(class QCloseEvent*) override { core_->command(Action::Quit); }
+
 private:
     QLabel* cell(class QHBoxLayout* row, const char* caption, const char* style);
     void refresh();

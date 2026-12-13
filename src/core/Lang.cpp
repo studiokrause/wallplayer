@@ -47,6 +47,7 @@ const Row rows[] = {
     {"Corner pin", "Narożniki (corner pin)", "Eckpunkte", "Esquinas", "Angoli", "Coins"},
     {"Picture settings", "Ustawienia obrazu", "Bildeinstellungen", "Ajustes de imagen", "Impostazioni immagine",
      "Réglages de l'image"},
+    {"Close", "Zamknij", "Schließen", "Cerrar", "Chiudi", "Fermer"},
     {"Select all", "Zaznacz wszystkie", "Alle auswählen", "Seleccionar todo", "Seleziona tutto", "Tout sélectionner"},
     {"In point", "Punkt IN", "In-Punkt", "Punto IN", "Punto IN", "Point IN"},
     {"Out point", "Punkt OUT", "Out-Punkt", "Punto OUT", "Punto OUT", "Point OUT"},

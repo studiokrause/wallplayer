@@ -19,7 +19,7 @@ inline const QList<Entry>& all() {
         {Action::Previous, Qt::Key_PageUp},   {Action::Next, Qt::Key_PageDown},   {Action::Loop, Qt::Key_L},
         {Action::VolumeUp, Qt::Key_Up},       {Action::VolumeDown, Qt::Key_Down}, {Action::Mute, Qt::Key_M},
         {Action::Playlist, Qt::Key_P},        {Action::Colour, Qt::Key_C},        {Action::Geometry, Qt::Key_G},
-        {Action::FullScreen, Qt::Key_F},      {Action::ToggleUi, Qt::Key_Tab},    {Action::Quit, Qt::CTRL | Qt::Key_Q},
+        {Action::FullScreen, Qt::Key_F},      {Action::ToggleUi, Qt::Key_Tab},    {Action::Quit, Qt::ALT | Qt::Key_F4},      {Action::Quit, Qt::CTRL | Qt::Key_Q},
         {Action::OpenFiles, Qt::CTRL | Qt::Key_O},
         {Action::MarkIn, Qt::Key_I},          {Action::MarkOut, Qt::Key_O},     {Action::ClearMarks, Qt::Key_X},
         {Action::Monitor1, Qt::CTRL | Qt::Key_1}, {Action::Monitor2, Qt::CTRL | Qt::Key_2},

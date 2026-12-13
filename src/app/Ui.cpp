@@ -316,7 +316,7 @@ bool Ui::eventFilter(QObject* watched, QEvent* event) {
         const bool editing = e->matches(QKeySequence::Copy) || e->matches(QKeySequence::Paste) ||
                              e->matches(QKeySequence::Cut) || e->matches(QKeySequence::SelectAll) ||
                              e->matches(QKeySequence::Undo);
-        const bool program = e->key() == Qt::Key_Tab || (e->modifiers() & Qt::ControlModifier && !editing);
+        const bool program = e->key() == Qt::Key_Tab || (e->modifiers() & (Qt::ControlModifier | Qt::AltModifier) && !editing);
         if (!program) {
             // Handed over here: a key the field does not use must not travel on and become a shortcut.
             field->event(e);

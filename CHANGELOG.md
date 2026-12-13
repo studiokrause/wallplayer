@@ -19,4 +19,5 @@
 - X and Y fields for the four corners, each with its own reset.
 - Playlist and settings windows are see-through and can be dragged by their header; the bar fades without
   the mouse.
+- A "Close" button (Alt+F4) at the end of the bar.
 - Six interface languages.
