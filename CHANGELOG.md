@@ -20,4 +20,5 @@
 - Playlist and settings windows are see-through and can be dragged by their header; so is the bar without
   the mouse.
 - A "Close" button (Alt+F4) at the end of the bar.
+- Bar buttons in groups spread over the whole width of the screen.
 - Six interface languages.

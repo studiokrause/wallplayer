@@ -17,7 +17,7 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent) : QWidget(
     setObjectName("bar");
     setAttribute(Qt::WA_StyledBackground);
     auto* column = new QVBoxLayout(this);
-    column->setContentsMargins(14, 8, 14, 12);
+    column->setContentsMargins(16, 8, 16, 12);
     column->setSpacing(6);
     // Position, In and Out of the current file, volume.
     auto* top = new QHBoxLayout;
@@ -58,37 +58,26 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent) : QWidget(
     connect(seek_, &SeekBar::seek, this, [this](double s) { core_->engine()->seekTo(s); });
     connect(volume_, &QSlider::valueChanged, this, [this](int v) { core_->setVolume(v); });
 
+    // Groups of buttons, spread over the whole width.
     auto* row = new QHBoxLayout;
     row->setSpacing(4);
     column->addLayout(row);
-    row->addStretch();
-    add(row, Action::OpenFiles);
-    row->addSpacing(10);
-    add(row, Action::PlayStop);
-    add(row, Action::Pause);
-    row->addSpacing(10);
-    add(row, Action::Previous);
-    add(row, Action::Back);
-    add(row, Action::Forward);
-    add(row, Action::Next);
-    row->addSpacing(10);
-    add(row, Action::Loop);
-    row->addSpacing(10);
-    add(row, Action::Mute);
-    add(row, Action::VolumeDown);
-    add(row, Action::VolumeUp);
-    row->addSpacing(10);
-    add(row, Action::Playlist);
-    add(row, Action::Colour);
-    add(row, Action::Geometry);
-    add(row, Action::FullScreen);
-    if (withHide) add(row, Action::ToggleUi);
-    // Where the picture goes: one button for every connected monitor.
-    row->addSpacing(10);
-    for (Action a : {Action::Monitor1, Action::Monitor2, Action::Monitor3, Action::Monitor4}) add(row, a);
-    row->addSpacing(10);
-    add(row, Action::Quit);
-    row->addStretch();
+    const auto group = [this, row](std::initializer_list<Action> actions) {
+        if (row->count()) {
+            row->addSpacing(12);  // the least that keeps two groups apart
+            row->addStretch(1);
+        }
+        for (Action a : actions) add(row, a);
+    };
+    group({Action::OpenFiles});
+    group({Action::PlayStop, Action::Pause, Action::Previous, Action::Back, Action::Forward, Action::Next, Action::Loop,
+           Action::Playlist});
+    group({Action::Colour, Action::Geometry});
+    group({Action::Mute, Action::VolumeDown, Action::VolumeUp});
+    // Full screen, and where the picture goes: one button for every connected monitor.
+    group({Action::FullScreen, Action::Monitor1, Action::Monitor2, Action::Monitor3, Action::Monitor4});
+    if (withHide) group({Action::ToggleUi});
+    group({Action::Quit});
 
     connect(core_, &AppCore::changed, this, &ControlBar::refresh);
     connect(core_, &AppCore::pictureChanged, this, &ControlBar::refresh);  // moved to another monitor
