@@ -4,7 +4,7 @@
 #include <QWidget>
 
 enum class Icon { Play, Stop, Pause, Back, Forward, Previous, Next, Loop, VolumeUp, VolumeDown, Mute, Playlist, Colour,
-                  Geometry, FullScreen, Hide };
+                  Geometry, FullScreen, Hide, Monitor };
 
 // Icon, caption and keyboard shortcut in one button.
 class ControlButton : public QAbstractButton {

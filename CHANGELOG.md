@@ -11,4 +11,6 @@
   hands its file to the running program.
 - Registration as a video player in Windows ("Set as default player", `--register`, `--unregister`).
 - Long paths and network shares.
+- A button for every connected monitor moves the picture there (Ctrl+1 to Ctrl+4).
+- Keystone: the nearest corner is dragged from anywhere and the crosshair jumps to it.
 - Six interface languages.

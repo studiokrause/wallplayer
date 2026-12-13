@@ -82,6 +82,13 @@ void paintIcon(QPainter& p, Icon icon, QPointF c, const QColor& color) {
                 p.drawLine(QPointF(sx * 9, sy * 7), QPointF(sx * 9, sy * 3));
             }
         break;
+    case Icon::Monitor:
+        p.setPen(line);
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(QRectF(-10, -8, 20, 13), 2, 2);
+        p.drawLine(QPointF(0, 5), QPointF(0, 8));
+        p.drawLine(QPointF(-5, 8), QPointF(5, 8));
+        break;
     case Icon::Hide:
         p.setPen(line);
         p.drawLine(QPointF(-7, -4), QPointF(0, 3));

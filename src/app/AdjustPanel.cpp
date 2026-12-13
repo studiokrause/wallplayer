@@ -151,7 +151,7 @@ QWidget* AdjustPanel::geometryTab() {
         core_->setKeystone(core_->keystone());
     });
     button("Reset corners", 4, 3, [](Picture& p) { p.geometry.corners = geom::Geometry().corners; });
-    auto* note = new QLabel(T("Drag a corner; arrows move it by 1 px, with Shift by 10 px."));
+    auto* note = new QLabel(T("Drag anywhere: the nearest corner moves. Arrows: 1 px, with Shift 10 px."));
     note->setObjectName("dim");
     note->setWordWrap(true);
     grid->addWidget(note, 5, 0, 1, 9);

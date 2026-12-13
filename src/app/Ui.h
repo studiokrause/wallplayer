@@ -1,6 +1,7 @@
 #pragma once
 #include <QObject>
 #include <QPointer>
+#include <QScreen>
 #include <QWindow>
 
 #include "core/AppCore.h"
@@ -38,12 +39,13 @@ private:
     bool key(class QKeyEvent* e);
     void perform(Action action);
     void place();
+    void moveTo(int screen);  // the person picked a monitor
     QWidget* overlay(QWidget* content);
 
     VideoWindow* video_;
     AppCore* core_ = nullptr;
     Thumbnailer* thumbs_ = nullptr;
-    QScreen* output_ = nullptr;
+    QPointer<QScreen> output_;  // a monitor can be unplugged
     QWidget *bar_ = nullptr, *playlist_ = nullptr, *adjust_ = nullptr, *prompt_ = nullptr;
     AdjustPanel* adjustPanel_ = nullptr;
     PanelWindow* panel_ = nullptr;

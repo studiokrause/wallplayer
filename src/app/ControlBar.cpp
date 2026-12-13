@@ -1,6 +1,8 @@
 #include "app/ControlBar.h"
 
+#include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QScreen>
 #include <QLabel>
 #include <QPushButton>
 #include <QTimer>
@@ -74,9 +76,15 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent) : QWidget(
     add(row, Action::Geometry);
     add(row, Action::FullScreen);
     if (withHide) add(row, Action::ToggleUi);
+    // Where the picture goes: one button for every connected monitor.
+    row->addSpacing(10);
+    for (Action a : {Action::Monitor1, Action::Monitor2, Action::Monitor3, Action::Monitor4}) add(row, a);
     row->addStretch();
 
     connect(core_, &AppCore::changed, this, &ControlBar::refresh);
+    connect(core_, &AppCore::pictureChanged, this, &ControlBar::refresh);  // moved to another monitor
+    connect(qApp, &QGuiApplication::screenAdded, this, &ControlBar::refresh);
+    connect(qApp, &QGuiApplication::screenRemoved, this, &ControlBar::refresh, Qt::QueuedConnection);
     auto* timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, [this] {
         if (!isVisible()) return;
@@ -138,6 +146,28 @@ void ControlBar::refresh() {
         case Action::Geometry: icon = Icon::Geometry; caption = T("Geometry"); break;
         case Action::FullScreen: icon = Icon::FullScreen; caption = T("Full screen"); break;
         case Action::ToggleUi: icon = Icon::Hide; caption = T("Hide"); break;
+        case Action::Monitor1:
+        case Action::Monitor2:
+        case Action::Monitor3:
+        case Action::Monitor4: {
+            const int n = static_cast<int>(action) - static_cast<int>(Action::Monitor1);
+            const QList<QScreen*> screens = QGuiApplication::screens();
+            button->setVisible(n < screens.size());
+            if (n >= screens.size()) continue;
+            const QScreen* screen = screens[n];
+            const QSize size = screen->size() * screen->devicePixelRatio();
+            icon = Icon::Monitor;
+            caption = T("Monitor") + ' ' + QString::number(n + 1);
+            if (screen->name() == core_->screenName()) accent = Theme::orange;
+            button->setToolTip(QStringLiteral("%1: %2, %3 × %4")
+                                   .arg(T("Move the picture here"),
+                                        screen->model().isEmpty() ? screen->name() : screen->model())
+                                   .arg(size.width())
+                                   .arg(size.height()));
+            button->set(icon, caption, Shortcuts::label(action));
+            button->setAccent(accent);
+            continue;
+        }
         default: break;
         }
         button->set(icon, caption, Shortcuts::label(action));

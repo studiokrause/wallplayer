@@ -15,6 +15,7 @@ A video player for projectors on Windows. It starts full screen, loops, and show
 - Corner pin (keystone) with a yellow crosshair running across the whole output.
 - Rotation, mirroring, cropping of each side, black and white point, gamma, contrast, saturation.
 - Choice of scaling filters, 2× supersampling.
+- One button for every monitor moves the picture there.
 - A second screen is detected: the picture goes there, the control panel stays on the first one.
 - Playlist with thumbnails, drag and drop, group operations with checkboxes, `.m3u8` files.
 - In and Out points for every file.

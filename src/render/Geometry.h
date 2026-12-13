@@ -63,6 +63,22 @@ inline Mat3 squareToQuad(const std::array<QPointF, 4>& q) {
     return r;
 }
 
+// The corner closest to a point given in screen fractions; aspect = screen width / height,
+// so that "closest" is meant in pixels.
+inline int nearestCorner(const std::array<QPointF, 4>& corners, QPointF point, double aspect) {
+    int best = 0;
+    double least = 1e18;
+    for (int i = 0; i < 4; ++i) {
+        const QPointF d = corners[i] - point;
+        const double distance = std::hypot(d.x() * aspect, d.y());
+        if (distance < least) {
+            least = distance;
+            best = i;
+        }
+    }
+    return best;
+}
+
 // Size of the picture after crop and rotation, in source pixels.
 inline QSizeF visibleSize(const Geometry& g, QSizeF video) {
     QSizeF s(video.width() * std::max(0.0, 1.0 - g.cropLeft - g.cropRight),

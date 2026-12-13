@@ -30,6 +30,12 @@ When an extended desktop is found, the program asks whether to move the picture 
 The picture then fills that screen and a control panel with the playlist, a preview and all settings
 stays on the first one.
 
+## Choosing the monitor
+
+The bar has one "Monitor" button for every connected output (up to four), also **Ctrl+1** to **Ctrl+4**;
+the lit one shows the picture. The choice is remembered. If that monitor is unplugged, the picture returns
+to the primary one.
+
 ## Keys
 
 | Key | Action |
@@ -48,6 +54,7 @@ stays on the first one.
 | C | colour panel |
 | G | geometry panel |
 | F | full screen |
+| Ctrl+1 … Ctrl+4 | move the picture to that monitor |
 | Tab | show or hide the controls |
 | Ctrl+Q | quit |
 
@@ -69,9 +76,10 @@ The points are kept per file and written into playlists as `#EXTVLCOPT:start-tim
 
 ## Geometry and keystone
 
-Open the geometry panel with **G**. Drag a corner of the picture (on the output, or on the preview of the
-control panel). The arrow keys move the chosen corner by 1 pixel, with Shift by 10. A yellow crosshair
-marks the pointer on the output; it can be switched off.
+Open the geometry panel with **G**. The yellow crosshair jumps to the corner nearest to the mouse; press
+and drag anywhere (on the output, or on the preview of the control panel) and that corner moves as far as
+the mouse does. The arrow keys move the chosen corner by 1 pixel, with Shift by 10. The crosshair can be
+switched off.
 
 Rotation, mirroring, cropping and the scaling filter are in the same panel. Colour settings are in the
 colour panel (**C**). Both are remembered separately for every screen.

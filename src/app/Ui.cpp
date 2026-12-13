@@ -56,6 +56,14 @@ void Ui::attach(AppCore* core, Thumbnailer* thumbs) {
     connect(core_->engine(), &Engine::unplayable, this, [this] {
         if (core_->single() && !dual()) showBar(true);
     });
+    // The monitor with the picture was unplugged: back to the primary one, with the controls.
+    connect(qApp, &QGuiApplication::screenRemoved, this, [this](QScreen* gone) {
+        if (gone != output_ && output_) return;
+        QTimer::singleShot(0, this, [this] {
+            setOutput(QGuiApplication::primaryScreen());
+            showBar(true);
+        });
+    });
     qApp->installEventFilter(this);
 }
 
@@ -76,6 +84,21 @@ void Ui::setOutput(QScreen* screen) {
         core_->renderer()->setPreview(false);
     }
     place();
+}
+
+void Ui::moveTo(int number) {
+    QScreen* screen = QGuiApplication::screens().value(number);
+    if (!screen) return;
+    // A choice made by hand is remembered for the next start.
+    core_->settings().outputScreen = screen->name();
+    core_->settings().secondScreen = Settings::SecondScreen::Always;
+    core_->saveLater();
+    if (prompt_) prompt_->hide();
+    if (screen == output_) return;
+    core_->setKeystone(false);  // the corners belong to the monitor that is being left
+    setOutput(screen);
+    // Without the panel the buttons live in the bar over the picture.
+    if (!dual()) showBar(true);
 }
 
 void Ui::forcePanel() {
@@ -125,9 +148,9 @@ void Ui::showAdjust(bool on, bool geometry) {
     adjust_->setVisible(on);
     core_->setKeystone(on && geometry);
     // In keystone mode the crosshair on the output is the pointer.
-    video_->setCursor(on && geometry && core_->settings().crosshair ? Qt::BlankCursor
-                      : bar_->isVisible()                           ? Qt::ArrowCursor
-                                                                    : Qt::BlankCursor);
+    video_->setCursor(on && geometry      ? Qt::CrossCursor
+                      : bar_->isVisible() ? Qt::ArrowCursor
+                                          : Qt::BlankCursor);
 }
 
 void Ui::perform(Action action) {
@@ -158,6 +181,10 @@ void Ui::perform(Action action) {
         video_->setFlag(Qt::FramelessWindowHint, fullScreen_);
         video_->setGeometry(fullScreen_ ? output_->geometry() : output_->availableGeometry().adjusted(160, 120, -160, -120));
         break;
+    case Action::Monitor1:
+    case Action::Monitor2:
+    case Action::Monitor3:
+    case Action::Monitor4: moveTo(static_cast<int>(action) - static_cast<int>(Action::Monitor1)); break;
     case Action::DefaultPlayer:
         FileTypes::registerPlayer(QApplication::applicationFilePath());
         if (!dual()) showBar(false);  // the overlays would cover the Settings window

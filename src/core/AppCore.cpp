@@ -4,6 +4,8 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
+#include <QGuiApplication>
+#include <QScreen>
 #include <algorithm>
 #include <cmath>
 
@@ -227,34 +229,40 @@ void AppCore::setKeystone(bool on) {
     emit pictureChanged();
 }
 
+int AppCore::nearest(QPointF fraction) const {
+    double aspect = 16.0 / 9;
+    for (const QScreen* screen : QGuiApplication::screens())
+        if (screen->name() == screenName_ && screen->size().height() > 0)
+            aspect = double(screen->size().width()) / screen->size().height();
+    return geom::nearestCorner(picture_.geometry.corners, fraction, aspect);
+}
+
+void AppCore::select(int corner) {
+    corner_ = corner;
+    pointer_ = picture_.geometry.corners[corner_];
+    applyView();
+    emit pictureChanged();
+}
+
+// The crosshair stands on the corner that a click would take. Dragging moves that corner by as much
+// as the mouse moves, so nothing jumps and the corner does not have to be hit.
 void AppCore::pointerMoved(QPointF fraction) {
     if (!keystone_) return;
-    pointer_ = fraction;
     if (dragging_) {
         Picture p = picture_;
-        p.geometry.corners[corner_] = fraction;
+        p.geometry.corners[corner_] = fraction + grip_;
+        pointer_ = fraction + grip_;
         setPicture(p);
-    } else {
-        applyView();
+    } else if (const int corner = nearest(fraction); corner != corner_) {
+        select(corner);
     }
 }
 
 void AppCore::pointerPressed(QPointF fraction) {
     if (!keystone_) return;
-    double best = 1e9;
-    for (int i = 0; i < 4; ++i) {
-        const QPointF d = picture_.geometry.corners[i] - fraction;
-        const double distance = std::hypot(d.x(), d.y());
-        if (distance < best) {
-            best = distance;
-            corner_ = i;
-        }
-    }
-    // Only a click near the corner drags it, so a stray click cannot wreck the setup.
-    dragging_ = best < 0.08;
-    pointer_ = fraction;
-    applyView();
-    emit pictureChanged();
+    select(nearest(fraction));
+    grip_ = picture_.geometry.corners[corner_] - fraction;
+    dragging_ = true;
 }
 
 void AppCore::nudgeCorner(int dx, int dy, QSize outputPixels) {

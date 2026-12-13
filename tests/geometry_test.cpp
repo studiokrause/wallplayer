@@ -58,6 +58,14 @@ private slots:
         QVERIFY(near(m.map({1, 1}), {0.7, 0.9}));
     }
 
+    void nearestCornerInPixels() {
+        const Geometry g;
+        QCOMPARE(nearestCorner(g.corners, {0.3, 0.2}, 16.0 / 9), 0);
+        QCOMPARE(nearestCorner(g.corners, {0.7, 0.4}, 16.0 / 9), 1);
+        QCOMPARE(nearestCorner(g.corners, {0.9, 0.9}, 16.0 / 9), 2);
+        QCOMPARE(nearestCorner(g.corners, {0.1, 0.8}, 16.0 / 9), 3);
+    }
+
     void containKeepsAspect() {
         Geometry g;
         QCOMPARE(fitRect(g, {1920, 1080}, {1080, 1920}), QRectF(0, 656.25, 1080, 607.5));

@@ -21,6 +21,8 @@ inline const QList<Entry>& all() {
         {Action::Playlist, Qt::Key_P},        {Action::Colour, Qt::Key_C},        {Action::Geometry, Qt::Key_G},
         {Action::FullScreen, Qt::Key_F},      {Action::ToggleUi, Qt::Key_Tab},    {Action::Quit, Qt::CTRL | Qt::Key_Q},
         {Action::MarkIn, Qt::Key_I},          {Action::MarkOut, Qt::Key_O},     {Action::ClearMarks, Qt::Key_X},
+        {Action::Monitor1, Qt::CTRL | Qt::Key_1}, {Action::Monitor2, Qt::CTRL | Qt::Key_2},
+        {Action::Monitor3, Qt::CTRL | Qt::Key_3}, {Action::Monitor4, Qt::CTRL | Qt::Key_4},
     };
     return table;
 }

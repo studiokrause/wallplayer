@@ -9,7 +9,8 @@ class RenderThread;
 // Every button, shortcut and (later) remote command goes through AppCore::command().
 enum class Action {
     PlayStop, Pause, Back, Forward, Previous, Next, Loop, VolumeUp, VolumeDown, Mute,
-    Playlist, Colour, Geometry, FullScreen, ToggleUi, Quit, MarkIn, MarkOut, ClearMarks, DefaultPlayer
+    Playlist, Colour, Geometry, FullScreen, ToggleUi, Quit, MarkIn, MarkOut, ClearMarks, DefaultPlayer,
+    Monitor1, Monitor2, Monitor3, Monitor4  // keep together: the number is counted from Monitor1
 };
 
 // The state of the program, without any window.
@@ -40,6 +41,7 @@ public:
 
     // Picture of the current output screen
     void setScreenName(const QString& name);
+    const QString& screenName() const { return screenName_; }  // where the video is
     const Picture& picture() const { return picture_; }
     void setPicture(const Picture& picture);
 
@@ -48,7 +50,7 @@ public:
     bool keystone() const { return keystone_; }
     int selectedCorner() const { return corner_; }
     void pointerMoved(QPointF fraction);
-    void pointerPressed(QPointF fraction);  // takes the nearest corner
+    void pointerPressed(QPointF fraction);  // drags the nearest corner
     void pointerReleased() { dragging_ = false; }
     void nudgeCorner(int dx, int dy, QSize outputPixels);
 
@@ -66,6 +68,8 @@ signals:
 private:
     void applyView();
     void mark(Action action);  // In and Out of the playing file
+    void select(int corner);   // the crosshair jumps there
+    int nearest(QPointF fraction) const;
 
     Engine* engine_;
     RenderThread* renderer_;
@@ -77,5 +81,6 @@ private:
     bool keystone_ = false, dragging_ = false;
     int corner_ = 0;
     QPointF pointer_{0.5, 0.5};
+    QPointF grip_;  // from the pointer to the dragged corner
     QTimer saveTimer_;
 };
