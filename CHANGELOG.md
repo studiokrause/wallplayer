@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1 - not released yet
+## 1.1 - 2026-12-13
 
 - Red crosshairs in all four corners of the picture itself; the yellow one is still the one that is dragged.
 - Crosshair line width in the settings, 2 px by default.
