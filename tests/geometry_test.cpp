@@ -82,6 +82,14 @@ private slots:
         QCOMPARE(fitRect(g, {100, 100}, {1920, 1080}), QRectF(480, -270, 960, 1620));
     }
 
+    void shiftMovesByScreens() {
+        Geometry g;
+        g.shiftX = 0.5;
+        g.shiftY = -3;
+        QCOMPARE(fitRect(g, {1920, 1080}, {1920, 1080}), QRectF(960, -3240, 1920, 1080));
+        QVERIFY(near(pictureCorner(g, {1920, 1080}, {1920, 1080}, 0), {960, -3240}));
+    }
+
     void pictureCornerFollowsThePin() {
         Geometry g;
         const QSizeF screen(1920, 1080);

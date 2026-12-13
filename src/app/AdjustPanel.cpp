@@ -58,18 +58,19 @@ bool AdjustPanel::eventFilter(QObject* watched, QEvent* event) {
 
 void AdjustPanel::slider(QGridLayout* grid, int row, int column, const char* name, double low, double high,
                          std::function<double(const Picture&)> get, std::function<void(Picture&, double)> set,
-                         const char* hint) {
+                         const char* hint, bool percent) {
     auto* label = new QLabel(T(name));
     auto* s = new Fader;
     if (hint) {
         label->setToolTip(T(hint));
         s->setToolTip(T(hint));
     }
-    s->setRange(static_cast<int>(std::lround(low * 100)), static_cast<int>(std::lround(high * 100)));
-    s->setOrigin(static_cast<int>(std::lround(get(Picture{}) * 100)));  // the fill shows the change from neutral
+    const double steps = percent ? 1000 : 100;  // slider positions in one unit
+    s->setRange(static_cast<int>(std::lround(low * steps)), static_cast<int>(std::lround(high * steps)));
+    s->setOrigin(static_cast<int>(std::lround(get(Picture{}) * steps)));  // the fill shows the change from neutral
     auto* value = new QLabel;
     value->setObjectName("dim");
-    value->setFixedWidth(34);
+    value->setFixedWidth(percent ? 48 : 34);
     grid->addWidget(label, row, column);
     grid->addWidget(s, row, column + 1);
     grid->addWidget(value, row, column + 2);
@@ -83,17 +84,17 @@ void AdjustPanel::slider(QGridLayout* grid, int row, int column, const char* nam
         set(p, neutral);
         core_->setPicture(p);
     });
-    connect(s, &QSlider::valueChanged, this, [this, set](int v) {
+    connect(s, &QSlider::valueChanged, this, [this, set, steps](int v) {
         Picture p = core_->picture();
-        set(p, v / 100.0);
+        set(p, v / steps);
         core_->setPicture(p);
     });
-    refreshers_.append([this, s, value, back, get, neutral] {
+    refreshers_.append([this, s, value, back, get, neutral, steps, percent] {
         const QSignalBlocker block(s);
         const double v = get(core_->picture());
-        s->setValue(static_cast<int>(std::lround(v * 100)));
-        value->setText(QString::number(v, 'f', 2));
-        back->setEnabled(std::abs(v - neutral) > 0.004);
+        s->setValue(static_cast<int>(std::lround(v * steps)));
+        value->setText(percent ? QString::number(v * 100, 'f', 1) + '%' : QString::number(v, 'f', 2));
+        back->setEnabled(std::abs(v - neutral) > 0.4 / steps);
     });
 }
 
@@ -215,7 +216,17 @@ QWidget* AdjustPanel::geometryTab() {
     scale->setColumnStretch(1, 1);
     scale->setColumnStretch(6, 1);
     grid->addWidget(scaling, 2, 0, 1, 9);
-    grid->addWidget(cornerFields(), 3, 0, 1, 9);
+    auto* shifting = new QGroupBox(T("Shift"));
+    auto* shift = new QGridLayout(shifting);
+    shift->setContentsMargins(10, 4, 10, 6);
+    slider(shift, 0, 0, "Horizontal", -3, 3, [](const Picture& p) { return p.geometry.shiftX; },
+           [](Picture& p, double v) { p.geometry.shiftX = v; }, "Moves the picture left or right, in widths of the screen", true);
+    slider(shift, 0, 5, "Vertical", -3, 3, [](const Picture& p) { return p.geometry.shiftY; },
+           [](Picture& p, double v) { p.geometry.shiftY = v; }, "Moves the picture up (below zero) or down, in heights of the screen", true);
+    shift->setColumnStretch(1, 1);
+    shift->setColumnStretch(6, 1);
+    grid->addWidget(shifting, 3, 0, 1, 9);
+    grid->addWidget(cornerFields(), 4, 0, 1, 9);
 
     auto* fit = new QComboBox;
     fit->addItems({T("Fit: inside"), T("Fit: fill"), T("Fit: stretch")});
@@ -223,12 +234,12 @@ QWidget* AdjustPanel::geometryTab() {
     filter->addItems({T("Nearest"), T("Bilinear"), "Bicubic (Catmull-Rom)", "Mitchell", "Lanczos3"});
     fit->setFocusPolicy(Qt::NoFocus);
     filter->setFocusPolicy(Qt::NoFocus);
-    grid->addWidget(fit, 4, 0, 1, 3);
-    grid->addWidget(new QLabel(T("Smoothing")), 4, 3);
-    grid->addWidget(filter, 4, 4, 1, 2);
+    grid->addWidget(fit, 5, 0, 1, 3);
+    grid->addWidget(new QLabel(T("Smoothing")), 5, 3);
+    grid->addWidget(filter, 5, 4, 1, 2);
     auto* super = new QCheckBox(T("Supersampling 2×"));
     super->setFocusPolicy(Qt::NoFocus);
-    grid->addWidget(super, 4, 6, 1, 3);
+    grid->addWidget(super, 5, 6, 1, 3);
     fit->setToolTip(T("Inside: the whole picture, with black bars.\nFill: no bars, the edges are cut.\nStretch: proportions are ignored."));
     filter->setToolTip(T("How pixels are calculated when the picture is scaled or distorted"));
     super->setToolTip(T("Smoother slanted edges; more work for the graphics card"));
@@ -251,14 +262,14 @@ QWidget* AdjustPanel::geometryTab() {
     auto* cross = new QCheckBox(T("Guides"));
     cross->setFocusPolicy(Qt::NoFocus);
     cross->setToolTip(T("Guides on the output through the corner being moved and the corners of the picture"));
-    grid->addWidget(cross, 5, 0, 1, 3);
+    grid->addWidget(cross, 6, 0, 1, 3);
     connect(cross, &QCheckBox::clicked, this, [this](bool on) { core_->setCrosshair(on); });
-    button("Reset corners", 5, 3, [](Picture& p) { p.geometry.corners = geom::Geometry().corners; });
+    button("Reset corners", 6, 3, [](Picture& p) { p.geometry.corners = geom::Geometry().corners; });
     auto* note = new QLabel(T("Drag anywhere: the nearest corner moves. Arrows: 1 px, with Shift 10 px."));
     note->setObjectName("dim");
     note->setWordWrap(true);
-    grid->addWidget(note, 6, 0, 1, 9);
-    grid->setRowStretch(7, 1);
+    grid->addWidget(note, 7, 0, 1, 9);
+    grid->setRowStretch(8, 1);
     grid->setColumnStretch(1, 1);
     grid->setColumnStretch(4, 1);
     grid->setColumnStretch(7, 1);

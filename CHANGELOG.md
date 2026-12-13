@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4 - not released yet
+
+- "Shift" in the geometry panel: the picture moves left or right and up or down, by up to 300% of the
+  screen.
+
 ## 1.3 - 2026-12-13
 
 - Link buttons (a chain) in the geometry panel: width and height scale together (on at first), and top with

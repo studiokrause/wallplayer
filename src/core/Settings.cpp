@@ -21,6 +21,7 @@ QJsonObject toJson(const Picture& p) {
         {"flipV", g.flipV},
         {"fit", static_cast<int>(g.fit)},
         {"scale", QJsonArray{g.scaleX, g.scaleY}},
+        {"shift", QJsonArray{g.shiftX, g.shiftY}},
         {"corners", corners},
         {"black", p.color.black},
         {"white", p.color.white},
@@ -52,6 +53,10 @@ Picture fromJson(const QJsonObject& o) {
     if (scale.size() == 2) {
         g.scaleX = std::clamp(scale[0].toDouble(1), 0.5, 1.5);
         g.scaleY = std::clamp(scale[1].toDouble(1), 0.5, 1.5);
+    }
+    if (const QJsonArray shift = o.value("shift").toArray(); shift.size() == 2) {
+        g.shiftX = std::clamp(shift[0].toDouble(), -3.0, 3.0);
+        g.shiftY = std::clamp(shift[1].toDouble(), -3.0, 3.0);
     }
     const QJsonArray corners = o.value("corners").toArray();
     if (corners.size() == 8)

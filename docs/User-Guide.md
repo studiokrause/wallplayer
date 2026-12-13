@@ -20,6 +20,9 @@ Started on its own, the program always opens the last playlist, also when it hol
 "Horizontal" and "Vertical" under "Scale" in the geometry panel make the fitted picture narrower or wider and
 shorter or taller around its centre, from 0.5 to 1.5.
 
+"Horizontal" and "Vertical" under "Shift" move the picture, by up to three widths or heights of the screen
+either way; below zero is left and up. With pinned corners the picture moves on the plane of the wall.
+
 The chain button between two sliders links them. For the scale it is on at first: width and height change
 together and keep their proportion. Under "Cropping" it can tie top to bottom and left to right: both then
 take the same value.

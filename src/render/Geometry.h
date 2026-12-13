@@ -16,6 +16,7 @@ struct Geometry {
     bool flipH = false, flipV = false;
     enum class Fit { Contain, Cover, Stretch } fit = Fit::Contain;
     double scaleX = 1, scaleY = 1;  // of the fitted picture, around its centre
+    double shiftX = 0, shiftY = 0;  // of the fitted picture, in screen widths and heights; right and down
     // Corner pin: top-left, top-right, bottom-right, bottom-left, in screen fractions.
     std::array<QPointF, 4> corners{QPointF(0, 0), QPointF(1, 0), QPointF(1, 1), QPointF(0, 1)};
 };
@@ -95,7 +96,9 @@ inline QRectF fitRect(const Geometry& g, QSizeF video, QSizeF screen) {
     const double k = g.fit == Geometry::Fit::Contain ? std::min(sx, sy) : std::max(sx, sy);
     QSizeF r = g.fit == Geometry::Fit::Stretch ? screen : v * k;
     r = QSizeF(r.width() * g.scaleX, r.height() * g.scaleY);
-    return {QPointF((screen.width() - r.width()) / 2, (screen.height() - r.height()) / 2), r};
+    return {QPointF((screen.width() - r.width()) / 2 + g.shiftX * screen.width(),
+                    (screen.height() - r.height()) / 2 + g.shiftY * screen.height()),
+            r};
 }
 
 // Where a corner of the picture itself lands on the screen, in pixels, corner pin included. The picture
