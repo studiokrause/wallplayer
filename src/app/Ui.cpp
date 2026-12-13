@@ -27,8 +27,8 @@
 #include "render/RenderThread.h"
 
 namespace {
-constexpr double panelOpacity = 0.8;    // settings windows: 20% see-through
-constexpr double idleBarOpacity = 0.7;  // the bar without the mouse: 30% see-through
+constexpr double panelOpacity = 0.95;    // settings windows: 5% see-through
+constexpr double idleBarOpacity = 0.95;  // the bar without the mouse: the same
 
 // The title strip of an overlay window: dragging it moves the window.
 class Header : public QLabel {

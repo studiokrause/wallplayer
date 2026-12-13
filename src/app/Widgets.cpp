@@ -105,11 +105,10 @@ void paintIcon(QPainter& p, Icon icon, QPointF c, const QColor& color) {
         p.drawLine(QPointF(0, 5), QPointF(0, 8));
         p.drawLine(QPointF(-5, 8), QPointF(5, 8));
         break;
-    case Icon::Hide:
-        p.setPen(line);
-        p.drawLine(QPointF(-7, -4), QPointF(0, 3));
-        p.drawLine(QPointF(0, 3), QPointF(7, -4));
-        p.drawLine(QPointF(-7, 7), QPointF(7, 7));
+    case Icon::Hide:  // two chevrons pointing away
+        p.setPen(QPen(color, 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPolyline(QPolygonF{{-8, -7}, {0, 0}, {8, -7}});
+        p.drawPolyline(QPolygonF{{-8, 1}, {0, 8}, {8, 1}});
         break;
     }
     p.restore();
