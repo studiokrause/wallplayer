@@ -66,7 +66,7 @@ void RenderThread::requestGrab() {
 FrameStats RenderThread::takeStats() {
     QMutexLocker lock(&mutex_);
     FrameStats s = stats_;
-    s.videoMs = videoCount_ ? videoSumMs_ / videoCount_ : 0;
+    s.videoMs = videoMs_;
     s.presentMs = presentCount_ ? presentSumMs_ / presentCount_ : 0;
     return s;
 }
@@ -79,10 +79,9 @@ bool RenderThread::createDevice(QString* error) {
         return false;
     }
     ComPtr<IDXGIDevice1> dxgi;
-    ComPtr<IDXGIAdapter> adapter;
     ComPtr<IDXGIFactory2> factory;
-    if (FAILED(device_.As(&dxgi)) || FAILED(dxgi->GetAdapter(&adapter)) ||
-        FAILED(adapter->GetParent(IID_PPV_ARGS(&factory)))) {
+    if (FAILED(device_.As(&dxgi)) || FAILED(dxgi->GetAdapter(&adapter_)) ||
+        FAILED(adapter_->GetParent(IID_PPV_ARGS(&factory)))) {
         *error = QStringLiteral("Cannot reach DXGI");
         return false;
     }
@@ -121,50 +120,32 @@ bool RenderThread::resizeOutput() {
     return true;
 }
 
-// Returns true when the player delivered a new frame.
-bool RenderThread::renderSource(int index) {
-    Source& s = sources_[index];
-    if (!(mpv_render_context_update(s.context) & MPV_RENDER_UPDATE_FRAME)) return false;
+// A player finished a frame: wake the output loop, which decides whether it is visible.
+void RenderThread::frameReady() {
+    QMutexLocker lock(&mutex_);
+    frame_ = true;
+    condition_.wakeAll();
+}
 
-    const QSize size(players_[index]->videoWidth(), players_[index]->videoHeight());
-    if (!size.isEmpty() && s.size != size) {
-        D3D11_TEXTURE2D_DESC desc{};
-        desc.Width = size.width();
-        desc.Height = size.height();
-        desc.MipLevels = desc.ArraySize = 1;
-        // 10 bits: enough for the colour controls and half the bandwidth of 16 bit float,
-        // which an integrated GPU cannot sustain at 4K60.
-        desc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
-        desc.SampleDesc.Count = 1;
-        desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+// Takes the player's newest frame over to the output device. True when it is a new one.
+bool RenderThread::update(Source& s) {
+    const render::SourceFrame frame = s.renderer->take();
+    if (!frame.handle || frame.number == s.number) return false;
+    if (frame.handle != s.handle) {
         s.view.Reset();
+        s.lock.Reset();
         s.texture.Reset();
-        s.hasFrame = false;
-        s.size = {};
-        if (SUCCEEDED(device_->CreateTexture2D(&desc, nullptr, &s.texture)) &&
-            SUCCEEDED(device_->CreateShaderResourceView(s.texture.Get(), nullptr, &s.view)))
-            s.size = size;
+        s.handle = nullptr;
+        if (FAILED(device_->OpenSharedResource(frame.handle, IID_PPV_ARGS(&s.texture))) || FAILED(s.texture.As(&s.lock)) ||
+            FAILED(device_->CreateShaderResourceView(s.texture.Get(), nullptr, &s.view)))
+            return false;
+        s.handle = frame.handle;
     }
-    if (size.isEmpty() || s.size.isEmpty()) {
-        // Nothing to show yet, but the frame still has to be consumed or playback stalls.
-        int skip = 1;
-        mpv_render_param params[] = {{MPV_RENDER_PARAM_SKIP_RENDERING, &skip}, {MPV_RENDER_PARAM_INVALID, nullptr}};
-        mpv_render_context_render(s.context, params);
-        return false;
-    }
-    mpv_d3d11_fbo fbo{s.texture.Get()};
-    int block = 0;  // this thread must not sleep: both players share it
-    mpv_render_param params[] = {{MPV_RENDER_PARAM_D3D11_FBO, &fbo},
-                                 {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block},
-                                 {MPV_RENDER_PARAM_INVALID, nullptr}};
-    const qint64 start = clock_.nsecsElapsed();
-    mpv_render_context_render(s.context, params);
-    {
-        QMutexLocker lock(&mutex_);
-        videoSumMs_ += (clock_.nsecsElapsed() - start) / 1e6;
-        ++videoCount_;
-    }
-    s.hasFrame = true;
+    s.size = frame.size;
+    s.number = frame.number;
+    const double ms = s.renderer->videoMs();
+    QMutexLocker lock(&mutex_);
+    videoMs_ = ms;
     return true;
 }
 
@@ -219,20 +200,12 @@ void RenderThread::run() {
         return;
     }
     for (int i = 0; i < 2; ++i) {
-        mpv_d3d11_init_params d3d{device_.Get()};
-        int advanced = 1;
-        mpv_render_param params[] = {{MPV_RENDER_PARAM_API_TYPE, const_cast<char*>(MPV_RENDER_API_TYPE_D3D11)},
-                                     {MPV_RENDER_PARAM_D3D11_INIT_PARAMS, &d3d},
-                                     {MPV_RENDER_PARAM_ADVANCED_CONTROL, &advanced},
-                                     // Much cheaper than gpu-next on integrated graphics (4K60 drops frames there).
-                                     {MPV_RENDER_PARAM_RENDERER, const_cast<char*>(MPV_RENDER_RENDERER_GPU)},
-                                     {MPV_RENDER_PARAM_INVALID, nullptr}};
-        if (mpv_render_context_create(&sources_[i].context, players_[i]->handle(), params) < 0) {
-            emit failed(QStringLiteral("Cannot create the mpv render context"));
+        sources_[i].renderer =
+            std::make_unique<render::SourceRenderer>(players_[i], adapter_.Get(), [this] { frameReady(); });
+        if (!sources_[i].renderer->create(&error)) {
+            emit failed(error);
             return;
         }
-        mpv_render_context_set_update_callback(
-            sources_[i].context, [](void* self) { static_cast<RenderThread*>(self)->redraw(); }, this);
     }
     clock_.start();
     emit ready();
@@ -244,7 +217,8 @@ void RenderThread::run() {
         bool grab, blank, previewOn;
         {
             QMutexLocker lock(&mutex_);
-            if (!pending_ && !quit_) condition_.wait(&mutex_, 50);
+            if (!pending_ && !frame_ && !quit_) condition_.wait(&mutex_, 50);
+            frame_ = false;
             if (quit_) break;
             changed = pending_;
             pending_ = false;
@@ -255,7 +229,7 @@ void RenderThread::run() {
             previewOn = previewOn_;
         }
 
-        const std::array<bool, 2> fresh{renderSource(0), renderSource(1)};
+        const std::array<bool, 2> fresh{update(sources_[0]), update(sources_[1])};
         const bool switched = active != shownActive_;
         // A frame of the hidden player alone does not need a new output frame.
         const bool previewDue = previewOn && clock_.nsecsElapsed() - lastPreviewNs_ > 66'000'000;
@@ -264,13 +238,22 @@ void RenderThread::run() {
 
         const Source& s = sources_[active];
         const qint64 presentStart = clock_.nsecsElapsed();
-        ID3D11ShaderResourceView* view = s.hasFrame && !blank ? s.view.Get() : nullptr;
+        // The renderer of this player must not write into the texture while it is read.
+        const bool locked = s.lock && s.lock->AcquireSync(0, 100) == S_OK;
+        ID3D11ShaderResourceView* view = locked && !blank ? s.view.Get() : nullptr;
+        const auto unlock = [&s, locked] {
+            if (locked) s.lock->ReleaseSync(0);
+        };
         if (previewDue) {
             lastPreviewNs_ = clock_.nsecsElapsed();
             drawPreview(warp, s, view, params);
-            if (!changed && !fresh[active]) continue;
+            if (!changed && !fresh[active]) {
+                unlock();
+                continue;
+            }
         }
         warp.draw(context_.Get(), target_.Get(), view, s.size, outputSize_, params);
+        unlock();
         if (grab) {
             ComPtr<ID3D11Texture2D> buffer;
             if (SUCCEEDED(swapChain_->GetBuffer(0, IID_PPV_ARGS(&buffer)))) emit grabbed(readBack(buffer.Get()));
@@ -281,7 +264,6 @@ void RenderThread::run() {
             presentSumMs_ += (clock_.nsecsElapsed() - presentStart) / 1e6;
             ++presentCount_;
         }
-        for (const Source& src : sources_) mpv_render_context_report_swap(src.context);
 
         if (fresh[active] || switched) {
             QMutexLocker lock(&mutex_);
@@ -300,8 +282,5 @@ void RenderThread::run() {
         }
     }
 
-    for (Source& s : sources_) {
-        if (s.context) mpv_render_context_free(s.context);
-        s = {};
-    }
+    for (Source& s : sources_) s = {};  // stops the threads and frees their render contexts
 }

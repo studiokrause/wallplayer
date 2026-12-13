@@ -169,9 +169,11 @@ void Engine::onEnd(int player) {
 
 // A broken or missing file is skipped without anything on screen.
 void Engine::onFailed(int player) {
-    if (++failures_ > files_.size()) return;  // nothing in the list can be played
+    if (++failures_ > files_.size() || (player == active_ && standbyIndex_ < 0)) {
+        emit unplayable();
+        return;
+    }
     if (player == active_) {
-        if (standbyIndex_ < 0) return;
         if (players_[1 - active_]->ready())
             advance();
         else

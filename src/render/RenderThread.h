@@ -8,9 +8,10 @@
 #include <atomic>
 #include <d3d11.h>
 #include <dxgi1_3.h>
-#include <mpv/render_d3d11.h>
+#include <memory>
 #include <wrl/client.h>
 
+#include "render/SourceRenderer.h"
 #include "render/Warp.h"
 
 class MpvPlayer;
@@ -24,7 +25,8 @@ struct FrameStats {
     double presentMs = 0;       // average time of drawing and presenting one output frame
 };
 
-// Renders both players into textures with Direct3D 11 and the active one onto the output window.
+// Puts the active player's frames onto the output window with Direct3D 11; each player is drawn
+// into textures by its own SourceRenderer.
 // The GUI thread never touches the device, so menus and panels cannot stall playback.
 class RenderThread : public QThread {
     Q_OBJECT
@@ -52,12 +54,15 @@ protected:
     void run() override;
 
 private:
+    // A player's renderer and its newest frame as seen by the output device.
     struct Source {
-        mpv_render_context* context = nullptr;
+        std::unique_ptr<render::SourceRenderer> renderer;
         Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
         Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view;
+        Microsoft::WRL::ComPtr<IDXGIKeyedMutex> lock;
+        HANDLE handle = nullptr;
         QSize size;
-        bool hasFrame = false;
+        qint64 number = 0;
     };
 
     bool createDevice(QString* error);
@@ -65,13 +70,15 @@ private:
     void drawPreview(render::Warp& warp, const Source& source, ID3D11ShaderResourceView* view,
                      const render::ViewParams& params);
     bool resizeOutput();
-    bool renderSource(int index);
+    bool update(Source& source);
+    void frameReady();
 
     HWND window_;
     std::array<MpvPlayer*, 2> players_;
     std::array<Source, 2> sources_;
     Microsoft::WRL::ComPtr<ID3D11Device> device_;
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> context_;
+    Microsoft::WRL::ComPtr<IDXGIAdapter> adapter_;
     Microsoft::WRL::ComPtr<IDXGISwapChain1> swapChain_;
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> target_;
     Microsoft::WRL::ComPtr<ID3D11Texture2D> previewTexture_;
@@ -81,13 +88,13 @@ private:
 
     QMutex mutex_;
     QWaitCondition condition_;
-    bool quit_ = false, pending_ = false, blank_ = false, previewOn_ = false, grab_ = false;
+    bool quit_ = false, pending_ = false, blank_ = false, previewOn_ = false, grab_ = false, frame_ = false;
     int active_ = 0;
     render::ViewParams params_;
 
     FrameStats stats_;
-    double videoSumMs_ = 0, presentSumMs_ = 0;
-    qint64 videoCount_ = 0, presentCount_ = 0;
+    double videoMs_ = 0, presentSumMs_ = 0;
+    qint64 presentCount_ = 0;
     QElapsedTimer clock_;
     qint64 lastFrameNs_ = -1;
     int shownActive_ = 0;

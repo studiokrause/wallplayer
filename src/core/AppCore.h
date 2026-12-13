@@ -9,7 +9,7 @@ class RenderThread;
 // Every button, shortcut and (later) remote command goes through AppCore::command().
 enum class Action {
     PlayStop, Pause, Back, Forward, Previous, Next, Loop, VolumeUp, VolumeDown, Mute,
-    Playlist, Colour, Geometry, FullScreen, ToggleUi, Quit, MarkIn, MarkOut, ClearMarks
+    Playlist, Colour, Geometry, FullScreen, ToggleUi, Quit, MarkIn, MarkOut, ClearMarks, DefaultPlayer
 };
 
 // The state of the program, without any window.
@@ -30,6 +30,9 @@ public:
     void addPaths(const QStringList& paths);  // files and folders (with subfolders)
     void playIndex(int index);
     void start();  // plays the list from the beginning, if there is one
+    void open(const QStringList& paths);  // what the program was started with
+    void openFile(const QString& file);   // one file on its own, the playlist stays as saved
+    bool single() const { return !single_.isEmpty(); }
     static bool isMedia(const QString& path);
     static bool isPicture(const QString& path);  // a still image
     void loadList(const QString& file);          // replaces the playlist
@@ -68,6 +71,7 @@ private:
     RenderThread* renderer_;
     Settings settings_;
     QStringList files_;
+    QString single_;
     Picture picture_;
     QString screenName_;
     bool keystone_ = false, dragging_ = false;

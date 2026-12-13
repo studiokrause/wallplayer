@@ -39,7 +39,8 @@ public:
     MpvPlayer* current() const { return players_[active_]; }
 
 signals:
-    void changed();  // another file, stop or pause
+    void changed();     // another file, stop or pause
+    void unplayable();  // the picture stays black: nothing left to try
 
 private:
     int nextIndex(int from) const;

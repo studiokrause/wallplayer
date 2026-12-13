@@ -4,7 +4,20 @@
 
 WallPlayer opens the playlist it had last time and plays it full screen without any controls.
 With an empty playlist it shows the control bar and the playlist, ready for files.
-Files and folders can also be given on the command line.
+Several files, a folder or a playlist given on the command line replace the playlist.
+
+## A single file
+
+A single video or picture (from Explorer or the command line) plays full screen at once, without any question
+and without the playlist; the saved playlist stays as it was. It goes to the second screen only if you chose
+"Always" there. If the program is already running, it switches to that file.
+
+## Default video player
+
+"Set as default player" under the playlist registers WallPlayer for your user account and opens the
+Windows "Default apps" page, where you choose it as the video player (Windows lets no program do that itself).
+The same registration is done by `WallPlayer.exe --register` and removed by `WallPlayer.exe --unregister`.
+Register again after moving the program folder.
 
 ## One screen
 
@@ -44,6 +57,8 @@ stays on the first one.
 - Tick several files to remove or move them together. Without a tick, "Remove from list" takes the
   highlighted ones. Removing never deletes a file from disk.
 - Double click plays a file. Drag rows to change the order.
+- The file on screen has a green background. Scissors mark a file with In or Out points; the time next to
+  them is the length that is played.
 - "Save list" and "Load list" work with `.m3u8` files.
 
 ## In and Out points

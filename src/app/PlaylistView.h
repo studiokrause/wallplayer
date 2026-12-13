@@ -25,4 +25,5 @@ private:
     AppCore* core_;
     Thumbnailer* thumbs_;
     QListWidget* list_;
+    int shown_ = -1;  // row of the file on screen
 };

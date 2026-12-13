@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/FileTypes.h"
+
 #include "core/Lang.h"
 #include "media/MpvPlayer.h"
 #include "render/RenderThread.h"
@@ -55,7 +57,10 @@ void AppCore::command(Action action) {
     case Action::Previous: engine_->previous(); break;
     case Action::Next: engine_->next(); break;
     case Action::Loop:
-        settings_.loop = static_cast<Engine::Loop>((static_cast<int>(settings_.loop) + 1) % 3);
+        if (single())  // one file: looping is either on or off
+            settings_.loop = settings_.loop == Engine::Loop::Off ? Engine::Loop::List : Engine::Loop::Off;
+        else
+            settings_.loop = static_cast<Engine::Loop>((static_cast<int>(settings_.loop) + 1) % 3);
         engine_->setLoop(settings_.loop);
         saveLater();
         emit changed();
@@ -126,13 +131,37 @@ void AppCore::setLanguage(const QString& code) {
 }
 
 bool AppCore::isMedia(const QString& path) {
-    static const QStringList extensions{"mp4", "mov", "mkv", "avi", "webm", "m4v", "mpg", "mpeg", "ts",  "m2ts", "mts",
-                                        "wmv", "flv", "mxf", "ogv", "gif",  "jpg", "jpeg", "png", "bmp", "webp", "tif",
-                                        "tiff"};
-    return extensions.contains(QFileInfo(path).suffix().toLower());
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    return suffix == "gif" || isPicture(path) || FileTypes::videoExtensions().contains(suffix);
+}
+
+void AppCore::open(const QStringList& paths) {
+    if (paths.isEmpty()) return;
+    if (paths.size() == 1) {
+        const QString suffix = QFileInfo(paths.first()).suffix().toLower();
+        // A media file is not looked up first: an unreachable network share would freeze the window.
+        if (isMedia(paths.first()) || (suffix != "m3u8" && suffix != "m3u" && !QFileInfo(paths.first()).isDir())) {
+            openFile(paths.first());
+            return;
+        }
+    }
+    setFiles({}, false);
+    addPaths(paths);
+}
+
+void AppCore::openFile(const QString& file) {
+    single_ = QDir::cleanPath(QFileInfo(file).absoluteFilePath());
+    engine_->play({single_}, 0);
+    emit playlistChanged();
+    emit changed();
 }
 
 void AppCore::addPaths(const QStringList& paths) {
+    // A file dropped onto a single file replaces it.
+    if (single() && paths.size() == 1 && isMedia(paths.first())) {
+        openFile(paths.first());
+        return;
+    }
     QCollator natural;
     natural.setNumericMode(true);
     natural.setCaseSensitivity(Qt::CaseInsensitive);
@@ -158,12 +187,13 @@ void AppCore::addPaths(const QStringList& paths) {
     }
     if (added.isEmpty()) return;
     engine_->setTrims(settings_.trims);
-    const bool wasEmpty = files_.isEmpty();
+    const bool wasEmpty = files_.isEmpty() && !single();
     setFiles(files_ + added);
     if (wasEmpty) start();
 }
 
 void AppCore::setFiles(const QStringList& files, bool save) {
+    single_.clear();
     files_ = files;
     if (save) saveList(Settings::profileDir() + "/playlist.m3u8");
     engine_->setFiles(files_);
@@ -172,7 +202,7 @@ void AppCore::setFiles(const QStringList& files, bool save) {
 }
 
 void AppCore::playIndex(int index) { engine_->play(files_, index); }
-void AppCore::start() { engine_->play(files_, 0); }
+void AppCore::start() { engine_->play(single() ? QStringList{single_} : files_, 0); }
 
 void AppCore::setScreenName(const QString& name) {
     if (!screenName_.isEmpty()) settings_.pictures.insert(screenName_, picture_);

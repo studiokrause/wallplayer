@@ -1,6 +1,8 @@
 #include "app/Ui.h"
 
 #include <QApplication>
+#include <QDesktopServices>
+#include <QUrl>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -16,6 +18,7 @@
 #include "app/Shortcuts.h"
 #include "app/Theme.h"
 #include "app/VideoWindow.h"
+#include "core/FileTypes.h"
 #include "core/Lang.h"
 #include "render/RenderThread.h"
 
@@ -46,6 +49,13 @@ void Ui::attach(AppCore* core, Thumbnailer* thumbs) {
     adjustPanel_ = new AdjustPanel(core_);
     adjust_ = overlay(adjustPanel_);
     connect(core_, &AppCore::uiRequested, this, [this](Action a) { perform(a); });
+    connect(core_, &AppCore::playlistChanged, this, [this] {
+        if (core_->single()) playlist_->hide();
+    });
+    // A file that was opened on its own and cannot be played must not leave a black screen.
+    connect(core_->engine(), &Engine::unplayable, this, [this] {
+        if (core_->single() && !dual()) showBar(true);
+    });
     qApp->installEventFilter(this);
 }
 
@@ -126,7 +136,7 @@ void Ui::perform(Action action) {
         if (!dual()) showBar(!bar_->isVisible());
         break;
     case Action::Playlist:
-        if (dual()) break;  // always visible there
+        if (dual() || core_->single()) break;  // always visible there; no list for a single file
         if (!bar_->isVisible()) showBar(true);
         showPlaylist(!playlist_->isVisible());
         break;
@@ -147,6 +157,11 @@ void Ui::perform(Action action) {
         fullScreen_ = !fullScreen_;
         video_->setFlag(Qt::FramelessWindowHint, fullScreen_);
         video_->setGeometry(fullScreen_ ? output_->geometry() : output_->availableGeometry().adjusted(160, 120, -160, -120));
+        break;
+    case Action::DefaultPlayer:
+        FileTypes::registerPlayer(QApplication::applicationFilePath());
+        if (!dual()) showBar(false);  // the overlays would cover the Settings window
+        QDesktopServices::openUrl(QUrl(QStringLiteral("ms-settings:defaultapps")));
         break;
     case Action::Quit:
         core_->saveNow();

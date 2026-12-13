@@ -2,6 +2,7 @@
 #include <QCommandLineParser>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFileInfo>
 #include <QScreen>
 #include <QTextStream>
 #include <QTimer>
@@ -9,11 +10,13 @@
 #include <windows.h>
 
 #include "app/Shots.h"
+#include "app/SingleInstance.h"
 #include "app/Theme.h"
 #include "app/Ui.h"
 #include "app/VideoWindow.h"
 #include "core/AppCore.h"
 #include "core/Engine.h"
+#include "core/FileTypes.h"
 #include "core/Lang.h"
 #include "core/Thumbnailer.h"
 #include "media/MpvPlayer.h"
@@ -57,8 +60,26 @@ int main(int argc, char** argv) {
     const QCommandLineOption muteOpt("mute", "No sound.");
     const QCommandLineOption mpvOpt("mpv", "Extra mpv option, can be repeated.", "name=value");
     const QCommandLineOption shotsOpt("shots", "Save pictures of the interface into this folder and quit.", "dir");
-    cli.addOptions({screenOpt, langOpt, secondsOpt, logOpt, hwdecOpt, muteOpt, mpvOpt, shotsOpt});
+    const QCommandLineOption registerOpt("register", "Offer WallPlayer as a video player in Windows and quit.");
+    const QCommandLineOption unregisterOpt("unregister", "Remove that registration and quit.");
+    cli.addOptions({screenOpt, langOpt, secondsOpt, logOpt, hwdecOpt, muteOpt, mpvOpt, shotsOpt, registerOpt,
+                    unregisterOpt});
     cli.process(app);
+
+    if (cli.isSet(registerOpt)) {
+        FileTypes::registerPlayer(QApplication::applicationFilePath());
+        return 0;
+    }
+    if (cli.isSet(unregisterOpt)) {
+        FileTypes::unregisterPlayer();
+        return 0;
+    }
+
+    // Absolute paths: the running program has another working folder.
+    QStringList arguments;
+    for (const QString& a : cli.positionalArguments()) arguments << QFileInfo(a).absoluteFilePath();
+    SingleInstance instance(Settings::profileDir());
+    if (!instance.primary() && !cli.isSet(shotsOpt)) return instance.send(arguments) ? 0 : 1;
 
     MpvPlayer playerA(cli.value(hwdecOpt), cli.values(mpvOpt)), playerB(cli.value(hwdecOpt), cli.values(mpvOpt));
     VideoWindow video;
@@ -87,11 +108,19 @@ int main(int argc, char** argv) {
         qCritical("%s", qPrintable(message));
         qApp->exit(1);
     });
+    bool ready = false;
+    // Another start of the program: its files are played here.
+    QObject::connect(&instance, &SingleInstance::received, &app, [&](const QStringList& files) {
+        if (!ready)
+            arguments = files;
+        else
+            core.open(files);
+        video.requestActivate();
+    });
     QObject::connect(&renderer, &RenderThread::ready, &app, [&] {
-        const QStringList arguments = cli.positionalArguments();
+        ready = true;
         if (!arguments.isEmpty()) {
-            core.setFiles({}, false);
-            core.addPaths(arguments);
+            core.open(arguments);
         } else if (!core.files().isEmpty()) {
             core.start();
         } else {
@@ -106,6 +135,7 @@ int main(int argc, char** argv) {
     if (cli.isSet(screenOpt)) {
         output = screens.value(cli.value(screenOpt).toInt(), output);
     } else if (screens.size() > 1 && !cli.isSet(shotsOpt)) {
+        // A file opened on its own is shown at once, without the question.
         const Settings& s = core.settings();
         QScreen* remembered = nullptr;
         QScreen* other = nullptr;
@@ -115,7 +145,7 @@ int main(int argc, char** argv) {
         }
         if (s.secondScreen == Settings::SecondScreen::Always)
             output = remembered ? remembered : other;
-        else if (s.secondScreen == Settings::SecondScreen::Ask)
+        else if (s.secondScreen == Settings::SecondScreen::Ask && arguments.size() != 1)
             offer = remembered && remembered != app.primaryScreen() ? remembered : other;
     }
     ui.setOutput(output);

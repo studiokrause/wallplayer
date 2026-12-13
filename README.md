@@ -18,6 +18,8 @@ A video player for projectors on Windows. It starts full screen, loops, and show
 - A second screen is detected: the picture goes there, the control panel stays on the first one.
 - Playlist with thumbnails, drag and drop, group operations with checkboxes, `.m3u8` files.
 - In and Out points for every file.
+- Works as a video player for single files: open one from Explorer and it plays full screen at once.
+- Long paths and network shares.
 - Interface in English, Polish, German, Spanish, Italian and French.
 
 ## Screenshots
@@ -52,13 +54,11 @@ You need Windows 10 or 11 (64-bit), Visual Studio Build Tools with C++ and CMake
 ```
 
 The script downloads the libmpv development package on the first run. The program is `build\WallPlayer.exe`;
-Qt's `bin` folder has to be on `PATH` to start it from there.
+the build puts the Qt libraries next to it.
 
 ## Known problems
 
-- With three or more different 4K files the picture can stop for about 0.1 s shortly after a change of file
-  (measured on Intel UHD 630).
-- A file with an In point can stutter for about 0.1 s half a second after it starts.
+- With 4K files a frame now and then comes up to 0.1 s late (measured on Intel UHD 630).
 
 ## Licence
 

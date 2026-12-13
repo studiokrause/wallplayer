@@ -34,6 +34,8 @@ const Row rows[] = {
     {"Remove from list", "Usuń z listy", "Aus Liste entfernen", "Quitar de la lista", "Rimuovi dalla lista",
      "Retirer de la liste"},
     {"Clear list", "Wyczyść listę", "Liste leeren", "Vaciar lista", "Svuota lista", "Vider la liste"},
+    {"Set as default player", "Ustaw jako domyślny", "Als Standard festlegen", "Usar como predeterminado",
+     "Imposta come predefinito", "Définir par défaut"},
     {"Select all", "Zaznacz wszystkie", "Alle auswählen", "Seleccionar todo", "Seleziona tutto", "Tout sélectionner"},
     {"In point", "Punkt IN", "In-Punkt", "Punto IN", "Punto IN", "Point IN"},
     {"Out point", "Punkt OUT", "Out-Punkt", "Punto OUT", "Punto OUT", "Point OUT"},

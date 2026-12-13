@@ -125,7 +125,7 @@ QStringList Settings::readPlaylist(const QString& path, QHash<QString, Trim>* tr
         } else if (line.startsWith("#EXTVLCOPT:stop-time=")) {
             trim.out = std::max(0.0, line.section('=', 1).toDouble());
         } else if (!line.isEmpty() && !line.startsWith('#')) {
-            files << QDir::cleanPath(base.absoluteFilePath(line));
+            files << QDir::cleanPath(base.absoluteFilePath(QDir::fromNativeSeparators(line)));
             if (trims && (trim.in > 0 || trim.out > 0) && (trim.out == 0 || trim.out > trim.in))
                 trims->insert(files.last(), trim);
             trim = {};
