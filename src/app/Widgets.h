@@ -5,7 +5,7 @@
 #include <algorithm>
 
 enum class Icon { Play, Stop, Pause, Back, Forward, Previous, Next, Loop, VolumeUp, VolumeDown, Mute, Playlist, Colour,
-                  Geometry, FullScreen, Hide, Monitor, Open, Close };
+                  Geometry, FullScreen, Hide, Monitor, Open, Close, Gear };
 
 // Icon, caption and keyboard shortcut in one button.
 class ControlButton : public QAbstractButton {

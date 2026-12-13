@@ -139,6 +139,10 @@ void Engine::setMuted(bool muted) {
     for (MpvPlayer* p : players_) p->setMuted(muted);
 }
 
+void Engine::setPictureSeconds(int seconds) {
+    for (MpvPlayer* p : players_) p->setPictureSeconds(seconds);
+}
+
 void Engine::advance() {
     waiting_ = false;
     const int old = active_;

@@ -20,6 +20,7 @@ QJsonObject toJson(const Picture& p) {
         {"flipH", g.flipH},
         {"flipV", g.flipV},
         {"fit", static_cast<int>(g.fit)},
+        {"scale", QJsonArray{g.scaleX, g.scaleY}},
         {"corners", corners},
         {"black", p.color.black},
         {"white", p.color.white},
@@ -47,6 +48,11 @@ Picture fromJson(const QJsonObject& o) {
     g.flipH = o.value("flipH").toBool();
     g.flipV = o.value("flipV").toBool();
     g.fit = static_cast<geom::Geometry::Fit>(static_cast<int>(number("fit", 0, 0, 2)));
+    const QJsonArray scale = o.value("scale").toArray();
+    if (scale.size() == 2) {
+        g.scaleX = std::clamp(scale[0].toDouble(1), 0.5, 1.5);
+        g.scaleY = std::clamp(scale[1].toDouble(1), 0.5, 1.5);
+    }
     const QJsonArray corners = o.value("corners").toArray();
     if (corners.size() == 8)
         for (int i = 0; i < 4; ++i) g.corners[i] = {corners[i * 2].toDouble(), corners[i * 2 + 1].toDouble()};
@@ -80,6 +86,16 @@ void Settings::load() {
     if (!file.open(QIODevice::ReadOnly)) return;
     const QJsonObject o = QJsonDocument::fromJson(file.readAll()).object();
     language = o.value("language").toString(language);
+    defaultFolder = o.value("defaultFolder").toString();
+    seeThroughBar = o.value("seeThroughBar").toBool(seeThroughBar);
+    seeThroughWindows = o.value("seeThroughWindows").toBool(seeThroughWindows);
+    askOnClose = o.value("askOnClose").toBool(askOnClose);
+    checkDefault = o.value("checkDefault").toBool(checkDefault);
+    pictureSeconds = std::clamp(o.value("pictureSeconds").toInt(pictureSeconds), 1, 3600);
+    if (o.contains("associate")) {
+        associate.clear();
+        for (const QJsonValue& v : o.value("associate").toArray()) associate << v.toString();
+    }
     volume = std::clamp(o.value("volume").toInt(volume), 0, 100);
     muted = o.value("muted").toBool(muted);
     loop = static_cast<Engine::Loop>(std::clamp(o.value("loop").toInt(static_cast<int>(loop)), 0, 2));
@@ -112,6 +128,13 @@ void Settings::save() const {
         {"windows", moved},
         {"trims", marks},
         {"language", language},
+        {"defaultFolder", defaultFolder},
+        {"seeThroughBar", seeThroughBar},
+        {"seeThroughWindows", seeThroughWindows},
+        {"askOnClose", askOnClose},
+        {"checkDefault", checkDefault},
+        {"pictureSeconds", pictureSeconds},
+        {"associate", QJsonArray::fromStringList(associate)},
         {"volume", volume},
         {"muted", muted},
         {"loop", static_cast<int>(loop)},

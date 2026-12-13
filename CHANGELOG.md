@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1 - not released yet
+
+- "Scale horizontal" and "scale vertical" sliders in the geometry panel.
+- A settings window (Ctrl+,), opened by a button before "Close": interface language, what to do with a second
+  screen, how long a picture stays on screen, folder for the file windows, see-through or solid bar and
+  windows, ask before closing, ask at start to be the default player.
+- "Set as default player" moved there, with a choice of file types and a line saying which of them Windows
+  opens with WallPlayer now.
+
 ## 1.0 - 2026-12-13
 
 First release, as a ZIP without an installer.

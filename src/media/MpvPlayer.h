@@ -21,6 +21,7 @@ public:
     void setPaused(bool paused);
     void stop();
     void setMuted(bool muted);
+    void setPictureSeconds(int seconds);
     void setVolume(int percent);
     void seekBy(double seconds);
     void seekTo(double seconds);

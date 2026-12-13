@@ -28,6 +28,7 @@ public:
     void setPaused(bool paused);
     void setMuted(bool muted);
     void setVolume(int percent);
+    void setPictureSeconds(int seconds);
     void setTrims(const QHash<QString, Trim>& trims) { trims_ = trims; }
     void setTrim(const QString& file, Trim trim);        // applies to what is playing now
     Trim trim() const { return trims_.value(file()); }   // of the current file

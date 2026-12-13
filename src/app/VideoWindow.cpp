@@ -37,7 +37,10 @@ bool VideoWindow::event(QEvent* e) {
         drop->acceptProposedAction();
         return true;
     }
-    case QEvent::Close: core_->command(Action::Quit); break;
+    case QEvent::Close:  // the program closes, or the person changes their mind
+        e->ignore();
+        core_->command(Action::Quit);
+        return true;
     default: break;
     }
     return QWindow::event(e);

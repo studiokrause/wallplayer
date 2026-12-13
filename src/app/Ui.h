@@ -25,9 +25,11 @@ public:
 
     void setOutput(QScreen* screen);
     void askSecondScreen(QScreen* screen);
+    void askDefaultPlayer();  // at start, if the person wants to be asked
     void showBar(bool on);
     void showPlaylist(bool on);
     void showAdjust(bool on, bool geometry);
+    void showSettings(bool on);
     bool dual() const;
     QList<QWidget*> visibleWindows() const;  // for the screenshots
     void setOffscreen(bool on) { offscreen_ = on; }
@@ -43,6 +45,11 @@ private:
     void place();
     QRect area() const;  // of the picture on its monitor
     void moveTo(int screen);  // the person picked a monitor
+    void build();             // the windows over the video
+    void retranslate();       // makes every window again in the new language
+    void applyLook();         // see-through or solid
+    void chooseDefaultPlayer();
+    void quit();
     // A frameless window on the video; with a title it gets a header to drag it by.
     QWidget* overlay(QWidget* content, const QString& title = {}, const QString& key = {});
     void put(QWidget* window, const QString& key, QRect usual);  // where the person left it, or usual
@@ -53,7 +60,7 @@ private:
     AppCore* core_ = nullptr;
     Thumbnailer* thumbs_ = nullptr;
     QPointer<QScreen> output_;  // a monitor can be unplugged
-    QWidget *bar_ = nullptr, *playlist_ = nullptr, *adjust_ = nullptr, *prompt_ = nullptr;
+    QWidget *bar_ = nullptr, *playlist_ = nullptr, *adjust_ = nullptr, *prompt_ = nullptr, *settings_ = nullptr;
     AdjustPanel* adjustPanel_ = nullptr;
     PanelWindow* panel_ = nullptr;
     class ControlBar* controls_ = nullptr;

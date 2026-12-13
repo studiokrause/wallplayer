@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(WallPlayer VERSION 1.0.0 LANGUAGES CXX)
+project(WallPlayer VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -24,6 +24,7 @@ add_executable(WallPlayer
     src/app/ControlBar.cpp
     src/app/PanelWindow.cpp
     src/app/PlaylistView.cpp
+    src/app/SettingsPanel.cpp
     src/app/Shots.cpp
     src/app/SingleInstance.cpp
     src/app/Ui.cpp
@@ -41,8 +42,9 @@ add_executable(WallPlayer
     src/render/SourceRenderer.cpp
     src/render/Warp.cpp)
 target_include_directories(WallPlayer PRIVATE src)
-target_link_libraries(WallPlayer PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network mpv d3d11 dxgi d3dcompiler)
-target_compile_definitions(WallPlayer PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(WallPlayer PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network mpv d3d11 dxgi d3dcompiler shlwapi)
+target_compile_definitions(WallPlayer PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN
+    APP_VERSION="${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}")
 target_compile_options(WallPlayer PRIVATE /W4 /utf-8 /permissive-)
 add_custom_command(TARGET WallPlayer POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${MPV_DIR}/libmpv-2.dll" $<TARGET_FILE_DIR:WallPlayer>
@@ -59,7 +61,7 @@ add_test(NAME geometry COMMAND geometry_test)
 
 add_executable(paths_test tests/paths_test.cpp src/core/FileTypes.cpp src/core/Settings.cpp)
 target_include_directories(paths_test PRIVATE src)
-target_link_libraries(paths_test PRIVATE Qt6::Core Qt6::Gui Qt6::Test d3d11)
+target_link_libraries(paths_test PRIVATE Qt6::Core Qt6::Gui Qt6::Test d3d11 shlwapi)
 target_compile_definitions(paths_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(paths_test PRIVATE /W4 /utf-8 /permissive-)
 add_test(NAME paths COMMAND paths_test)

@@ -1,4 +1,5 @@
 #pragma once
+#include <QCloseEvent>
 #include <QImage>
 #include <QLabel>
 #include <QWidget>
@@ -35,7 +36,7 @@ public:
     void showAdjust(bool geometry);
 
 protected:
-    void closeEvent(class QCloseEvent*) override { core_->command(Action::Quit); }
+    void closeEvent(QCloseEvent* e) override;
 
 private:
     QLabel* cell(class QHBoxLayout* row, const char* caption, const char* style);

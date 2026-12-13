@@ -15,6 +15,11 @@ the previous playlist: keep a list you need with "Save list". It goes to the sec
 
 Started on its own, the program always opens the last playlist, also when it holds one file.
 
+## Scale
+
+"Horizontal" and "Vertical" under "Scale" in the geometry panel make the fitted picture narrower or wider and
+shorter or taller around its centre, from 0.5 to 1.5.
+
 ## Corners
 
 While a corner is held with the mouse, the bar and the windows over the picture are hidden; they come back
@@ -26,11 +31,25 @@ The bar keeps the size of its icons, captions and keys and takes two or more row
 To see it on a landscape monitor, start `WallPlayer.exe --simulate 1080x1920 <files>`. The simulation has
 its own settings and can run beside the player.
 
+## Settings
+
+The "Settings" button before "Close" (**Ctrl+,**) opens one window with what is set once:
+
+- the interface language (changes at once);
+- what to do when a second screen is found: ask, move the picture there, stay;
+- how long a picture stays on screen;
+- the folder the file windows start in;
+- see-through or solid control bar and windows;
+- ask before closing;
+- ask at start to make WallPlayer the default player (only when it is started without a file);
+- the default player, described below.
+
 ## Default video player
 
-"Set as default player" under the playlist registers WallPlayer for your user account and opens the
-Windows "Default apps" page, where you choose it as the video player (Windows lets no program do that itself).
-The same registration is done by `WallPlayer.exe --register` and removed by `WallPlayer.exe --unregister`.
+In the settings window tick the file types, then press "Set as default player". It registers WallPlayer for
+your user account and opens the Windows "Default apps" page, where you choose it (Windows lets no program do
+that itself). The line above the button says which types Windows opens with WallPlayer now.
+`WallPlayer.exe --register` does the same registration with videos and playlists, `--unregister` removes it.
 Register again after moving the program folder.
 
 ## Opening files
@@ -44,7 +63,7 @@ added to the playlist and the first of them plays; a playlist chosen on its own 
 it never leaves full screen.
 
 The playlist and the picture settings are see-through windows: drag them by their header, the place is
-remembered. The bar is slightly see-through while the mouse is not on it.
+remembered. The bar is slightly see-through while the mouse is not on it. Both can be made solid in the settings.
 
 ## Two screens
 
@@ -77,6 +96,7 @@ to the primary one.
 | G | geometry panel |
 | F | full screen |
 | Ctrl+O | open files |
+| Ctrl+, | settings |
 | Ctrl+1 … Ctrl+4 | move the picture to that monitor |
 | Tab | show or hide the controls |
 | Alt+F4 / Ctrl+Q | close the program (also the "Close" button) |

@@ -131,7 +131,17 @@ QWidget* AdjustPanel::geometryTab() {
     crop->setColumnStretch(1, 1);
     crop->setColumnStretch(5, 1);
     grid->addWidget(cropping, 1, 0, 1, 9);
-    grid->addWidget(cornerFields(), 2, 0, 1, 9);
+    auto* scaling = new QGroupBox(T("Scale"));
+    auto* scale = new QGridLayout(scaling);
+    scale->setContentsMargins(10, 4, 10, 6);
+    slider(scale, 0, 0, "Horizontal", 0.5, 1.5, [](const Picture& p) { return p.geometry.scaleX; },
+           [](Picture& p, double v) { p.geometry.scaleX = v; }, "Makes the picture wider or narrower around its centre");
+    slider(scale, 0, 4, "Vertical", 0.5, 1.5, [](const Picture& p) { return p.geometry.scaleY; },
+           [](Picture& p, double v) { p.geometry.scaleY = v; }, "Makes the picture taller or shorter around its centre");
+    scale->setColumnStretch(1, 1);
+    scale->setColumnStretch(5, 1);
+    grid->addWidget(scaling, 2, 0, 1, 9);
+    grid->addWidget(cornerFields(), 3, 0, 1, 9);
 
     auto* fit = new QComboBox;
     fit->addItems({T("Fit: inside"), T("Fit: fill"), T("Fit: stretch")});
@@ -139,12 +149,12 @@ QWidget* AdjustPanel::geometryTab() {
     filter->addItems({T("Nearest"), T("Bilinear"), "Bicubic (Catmull-Rom)", "Mitchell", "Lanczos3"});
     fit->setFocusPolicy(Qt::NoFocus);
     filter->setFocusPolicy(Qt::NoFocus);
-    grid->addWidget(fit, 3, 0, 1, 3);
-    grid->addWidget(new QLabel(T("Smoothing")), 3, 3);
-    grid->addWidget(filter, 3, 4, 1, 2);
+    grid->addWidget(fit, 4, 0, 1, 3);
+    grid->addWidget(new QLabel(T("Smoothing")), 4, 3);
+    grid->addWidget(filter, 4, 4, 1, 2);
     auto* super = new QCheckBox(T("Supersampling 2×"));
     super->setFocusPolicy(Qt::NoFocus);
-    grid->addWidget(super, 3, 6, 1, 3);
+    grid->addWidget(super, 4, 6, 1, 3);
     fit->setToolTip(T("Inside: the whole picture, with black bars.\nFill: no bars, the edges are cut.\nStretch: proportions are ignored."));
     filter->setToolTip(T("How pixels are calculated when the picture is scaled or distorted"));
     super->setToolTip(T("Smoother slanted edges; more work for the graphics card"));
@@ -167,18 +177,18 @@ QWidget* AdjustPanel::geometryTab() {
     auto* cross = new QCheckBox(T("Crosshair"));
     cross->setFocusPolicy(Qt::NoFocus);
     cross->setToolTip(T("Yellow lines on the output, through the corner being moved"));
-    grid->addWidget(cross, 4, 0, 1, 3);
+    grid->addWidget(cross, 5, 0, 1, 3);
     connect(cross, &QCheckBox::clicked, this, [this](bool on) {
         core_->settings().crosshair = on;
         core_->saveLater();
         core_->setKeystone(core_->keystone());
     });
-    button("Reset corners", 4, 3, [](Picture& p) { p.geometry.corners = geom::Geometry().corners; });
+    button("Reset corners", 5, 3, [](Picture& p) { p.geometry.corners = geom::Geometry().corners; });
     auto* note = new QLabel(T("Drag anywhere: the nearest corner moves. Arrows: 1 px, with Shift 10 px."));
     note->setObjectName("dim");
     note->setWordWrap(true);
-    grid->addWidget(note, 5, 0, 1, 9);
-    grid->setRowStretch(6, 1);
+    grid->addWidget(note, 6, 0, 1, 9);
+    grid->setRowStretch(7, 1);
     grid->setColumnStretch(1, 1);
     grid->setColumnStretch(4, 1);
     grid->setColumnStretch(7, 1);

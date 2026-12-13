@@ -93,6 +93,7 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent)
     // Full screen, and where the picture goes: one button for every connected monitor.
     group(QColor(0xdcb354), {Action::FullScreen, Action::Monitor1, Action::Monitor2, Action::Monitor3, Action::Monitor4});
     if (withHide) group(QColor(0x8c8c8c), {Action::ToggleUi});
+    group(QColor(0x8c8c8c), {Action::AppSettings});
     group(QColor(0xe06060), {Action::Quit});
 
     connect(core_, &AppCore::changed, this, &ControlBar::refresh);
@@ -124,10 +125,12 @@ bool ControlBar::arrange(int width) {
     int used = 0;
     for (int i = 0; i < widths.size(); ++i) {
         int wide = widths[i], count = 1;
-        // Hide and Close stay together: neither should be left alone in a row.
-        if (withHide_ && i == widths.size() - 2) {
-            wide += apart + widths[++i];
-            count = 2;
+        // Hide, Settings and Close stay together: none should be left alone in a row.
+        if (i == widths.size() - (withHide_ ? 3 : 2)) {
+            while (i + 1 < widths.size()) {
+                wide += apart + widths[++i];
+                ++count;
+            }
         }
         if (shape.isEmpty() || used + apart + wide > room) {
             shape << count;
@@ -195,6 +198,7 @@ void ControlBar::refresh() {
         QColor accent;
         switch (action) {
         case Action::Quit: icon = Icon::Close; caption = T("Close"); break;
+        case Action::AppSettings: icon = Icon::Gear; caption = T("Settings"); break;
         case Action::OpenFiles: icon = Icon::Open; caption = T("Open"); break;
         case Action::PlayStop:
             icon = playing && !paused ? Icon::Stop : Icon::Play;

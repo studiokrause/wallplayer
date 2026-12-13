@@ -9,6 +9,9 @@ const QStringList& videoExtensions();
 const QStringList& pictureExtensions();
 const QStringList& playlistExtensions();  // the first one is the program's own
 inline const QString userSoftware = QStringLiteral("HKEY_CURRENT_USER\\Software");
-void registerPlayer(const QString& exe, const QString& root = userSoftware);
+QStringList allTypes();           // everything that can be ticked
+const QStringList& usualTypes();  // videos and the own playlist: ticked until the person changes it
+void registerPlayer(const QString& exe, const QStringList& types = usualTypes(), const QString& root = userSoftware);
+bool isDefault(const QString& extension);  // Windows opens such files with WallPlayer
 void unregisterPlayer(const QString& root = userSoftware);
 }  // namespace FileTypes

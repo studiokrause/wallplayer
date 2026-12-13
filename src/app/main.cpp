@@ -116,6 +116,7 @@ int main(int argc, char** argv) {
         qApp->exit(1);
     });
     bool ready = false;
+    QScreen* offer = nullptr;  // a second screen the person is asked about
     // Another start of the program: its files are played here.
     QObject::connect(&instance, &SingleInstance::received, &app, [&](const QStringList& files) {
         if (!ready)
@@ -134,11 +135,13 @@ int main(int argc, char** argv) {
             ui.showBar(true);  // nothing to play: do not leave a black screen without a way out
             ui.showPlaylist(true);
         }
+        // Not when a file was opened, when another question is up, or in test runs.
+        if (arguments.isEmpty() && !offer && !cli.isSet(shotsOpt) && !cli.isSet(logOpt) && simulated.isEmpty())
+            QTimer::singleShot(1500, &ui, [&ui] { ui.askDefaultPlayer(); });
     });
 
     // Which screen gets the picture.
     QScreen* output = app.primaryScreen();
-    QScreen* offer = nullptr;
     if (cli.isSet(screenOpt)) {
         output = screens.value(cli.value(screenOpt).toInt(), output);
     } else if (screens.size() > 1 && !cli.isSet(shotsOpt) && simulated.isEmpty()) {

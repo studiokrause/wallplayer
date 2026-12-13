@@ -9,9 +9,9 @@ class RenderThread;
 // Every button, shortcut and (later) remote command goes through AppCore::command().
 enum class Action {
     PlayStop, Pause, Back, Forward, Previous, Next, Loop, VolumeUp, VolumeDown, Mute,
-    Playlist, Colour, Geometry, FullScreen, ToggleUi, Quit, MarkIn, MarkOut, ClearMarks, DefaultPlayer,
+    Playlist, Colour, Geometry, FullScreen, ToggleUi, Quit, MarkIn, MarkOut, ClearMarks, 
     Monitor1, Monitor2, Monitor3, Monitor4,  // keep together: the number is counted from Monitor1
-    OpenFiles
+    OpenFiles, AppSettings
 };
 
 // The state of the program, without any window.
@@ -61,6 +61,7 @@ public:
 
     void setVolume(int percent);
     void setLanguage(const QString& code);
+    void setPictureSeconds(int seconds);
     void saveLater();
     void saveNow();
 

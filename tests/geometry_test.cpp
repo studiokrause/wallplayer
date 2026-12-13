@@ -72,6 +72,15 @@ private slots:
         g.rotation = 90;
         QCOMPARE(fitRect(g, {1920, 1080}, {1080, 1920}), QRectF(0, 0, 1080, 1920));
     }
+
+    void scaleKeepsTheCentre() {
+        Geometry g;
+        g.scaleX = 0.5;
+        g.scaleY = 1.5;
+        QCOMPARE(fitRect(g, {1920, 1080}, {1920, 1080}), QRectF(480, -270, 960, 1620));
+        g.fit = Geometry::Fit::Stretch;
+        QCOMPARE(fitRect(g, {100, 100}, {1920, 1080}), QRectF(480, -270, 960, 1620));
+    }
 };
 
 QTEST_APPLESS_MAIN(GeometryTest)

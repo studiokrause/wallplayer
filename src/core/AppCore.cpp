@@ -22,6 +22,7 @@ AppCore::AppCore(Engine* engine, RenderThread* renderer, QObject* parent)
     engine_->setLoop(settings_.loop);
     engine_->setVolume(settings_.volume);
     engine_->setMuted(settings_.muted);
+    engine_->setPictureSeconds(settings_.pictureSeconds);
     files_ = Settings::readPlaylist(Settings::currentPlaylist(), &settings_.trims);
     engine_->setTrims(settings_.trims);
     connect(engine_, &Engine::changed, this, &AppCore::changed);
@@ -146,6 +147,12 @@ void AppCore::setVolume(int percent) {
     engine_->setVolume(settings_.volume);
     saveLater();
     emit changed();
+}
+
+void AppCore::setPictureSeconds(int seconds) {
+    settings_.pictureSeconds = seconds;
+    engine_->setPictureSeconds(seconds);
+    saveLater();
 }
 
 void AppCore::setLanguage(const QString& code) {

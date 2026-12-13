@@ -9,6 +9,7 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QScreen>
 #include <QTimer>
@@ -20,6 +21,7 @@
 #include "app/Dialogs.h"
 #include "app/PanelWindow.h"
 #include "app/PlaylistView.h"
+#include "app/SettingsPanel.h"
 #include "app/Shortcuts.h"
 #include "app/Theme.h"
 #include "app/VideoWindow.h"
@@ -28,8 +30,7 @@
 #include "render/RenderThread.h"
 
 namespace {
-constexpr double panelOpacity = 0.95;    // settings windows: 5% see-through
-constexpr double idleBarOpacity = 0.95;  // the bar without the mouse: the same
+constexpr double seeThrough = 0.95;  // 5%, for the windows and for the bar without the mouse
 
 // The title strip of an overlay window: dragging it moves the window.
 class Header : public QLabel {
@@ -66,7 +67,7 @@ Ui::Ui(VideoWindow* video, QObject* parent) : QObject(parent), video_(video) {}
 
 Ui::~Ui() {
     qApp->removeEventFilter(this);
-    for (QWidget* w : {bar_, playlist_, adjust_, prompt_, static_cast<QWidget*>(panel_)}) delete w;
+    for (QWidget* w : {bar_, playlist_, adjust_, settings_, prompt_, static_cast<QWidget*>(panel_)}) delete w;
 }
 
 // A frameless window that lies on the video without resizing it.
@@ -81,7 +82,6 @@ QWidget* Ui::overlay(QWidget* content, const QString& title, const QString& key)
             core_->settings().windows.insert(key, at - output_->geometry().topLeft());
             core_->saveLater();
         }));
-        window->setWindowOpacity(panelOpacity);
     }
     layout->addWidget(content);
     window->setAttribute(Qt::WA_ShowWithoutActivating);
@@ -90,10 +90,7 @@ QWidget* Ui::overlay(QWidget* content, const QString& title, const QString& key)
     return window;
 }
 
-void Ui::attach(AppCore* core, Thumbnailer* thumbs) {
-    core_ = core;
-    thumbs_ = thumbs;
-    video_->attach(core);
+void Ui::build() {
     controls_ = new ControlBar(core_, true);
     bar_ = overlay(controls_);
     controls_->rowsChanged = [this] { place(); };
@@ -103,6 +100,21 @@ void Ui::attach(AppCore* core, Thumbnailer* thumbs) {
     playlist_ = overlay(list, T("Playlist"), "playlist");
     adjustPanel_ = new AdjustPanel(core_);
     adjust_ = overlay(adjustPanel_, T("Picture settings"), "picture");
+    auto* settings = new SettingsPanel(core_);
+    settings_ = overlay(settings, T("Settings"));
+    settings->closed = [this] { showSettings(false); };
+    settings->lookChanged = [this] { applyLook(); };
+    settings->chooseDefault = [this] { chooseDefaultPlayer(); };
+    // Not from inside the list that is about to be deleted.
+    settings->languageChanged = [this] { QTimer::singleShot(0, this, [this] { retranslate(); }); };
+    applyLook();
+}
+
+void Ui::attach(AppCore* core, Thumbnailer* thumbs) {
+    core_ = core;
+    thumbs_ = thumbs;
+    video_->attach(core);
+    build();
     connect(core_, &AppCore::uiRequested, this, [this](Action a) { perform(a); });
     connect(core_, &AppCore::draggingChanged, this, [this](bool on) { uncover(on); });
     // The only file on the list cannot be played: that must not leave a black screen.
@@ -131,7 +143,7 @@ void Ui::setOutput(QScreen* screen) {
     video_->show();
     // Screenshots of the one-screen interface can be taken on any monitor.
     if (screen != QGuiApplication::primaryScreen() && !offscreen_) {
-        for (QWidget* w : {bar_, playlist_, adjust_}) w->hide();
+        for (QWidget* w : {bar_, playlist_, adjust_, settings_}) w->hide();
         forcePanel();
     } else if (panel_) {
         panel_->hide();
@@ -187,7 +199,7 @@ void Ui::place() {
     bar_->setGeometry(s.left(), s.bottom() + 1 - barHeight, s.width(), barHeight);
     const int top = s.top() + 24, height = s.height() - barHeight - 48;
     put(playlist_, "playlist", {s.right() + 1 - 400 - 24, top, 400, height});
-    put(adjust_, "picture", {s.left() + 24, s.bottom() + 1 - barHeight - 24 - 416, 640, 416});
+    put(adjust_, "picture", {s.left() + 24, s.bottom() + 1 - barHeight - 24 - 468, 640, 468});
     shade();
 }
 
@@ -204,7 +216,8 @@ void Ui::put(QWidget* window, const QString& key, QRect usual) {
 }
 
 void Ui::shade() {
-    bar_->setWindowOpacity(bar_->frameGeometry().contains(QCursor::pos()) && !offscreen_ ? 1.0 : idleBarOpacity);
+    const bool under = bar_->frameGeometry().contains(QCursor::pos()) && !offscreen_;
+    bar_->setWindowOpacity(under || !core_->settings().seeThroughBar ? 1.0 : seeThrough);
 }
 
 // The windows lie on the picture that is being fitted to the wall. The panel on another monitor stays.
@@ -220,12 +233,88 @@ void Ui::uncover(bool on) {
     }
 }
 
+void Ui::applyLook() {
+    const double windows = core_->settings().seeThroughWindows ? seeThrough : 1.0;
+    for (QWidget* w : {playlist_, adjust_, settings_, prompt_})
+        if (w) w->setWindowOpacity(windows);
+    shade();
+}
+
+void Ui::retranslate() {
+    const bool bar = bar_->isVisible(), list = playlist_->isVisible(), adjust = adjust_->isVisible();
+    const bool settings = settings_->isVisible(), panel = dual(), geometry = adjustPanel_->currentIndex() == 1;
+    core_->setKeystone(false);
+    for (QWidget* w : {bar_, playlist_, adjust_, settings_, prompt_, static_cast<QWidget*>(panel_)}) delete w;
+    prompt_ = nullptr;
+    panel_ = nullptr;
+    controls_ = nullptr;
+    build();
+    if (panel) forcePanel();
+    if (bar) showBar(true);
+    if (list) showPlaylist(true);
+    if (adjust) showAdjust(true, geometry);
+    if (settings) showSettings(true);
+}
+
+// In the middle of the screen with the controls.
+void Ui::showSettings(bool on) {
+    if (on) {
+        const QRect s = dual() ? QGuiApplication::primaryScreen()->availableGeometry() : area();
+        settings_->adjustSize();
+        const int width = std::max(540, settings_->sizeHint().width()), height = settings_->sizeHint().height();
+        const int below = dual() || !bar_->isVisible() ? 0 : bar_->height();
+        settings_->setGeometry(s.center().x() - width / 2, std::max(s.top(), s.top() + (s.height() - below - height) / 2),
+                               width, height);
+    }
+    settings_->setVisible(on);
+}
+
+void Ui::chooseDefaultPlayer() {
+    FileTypes::registerPlayer(QApplication::applicationFilePath(), core_->settings().associate);
+    if (!dual()) showBar(false);  // the overlays would cover the Windows window
+    showSettings(false);
+    QDesktopServices::openUrl(QUrl(QStringLiteral("ms-settings:defaultapps")));
+}
+
+void Ui::askDefaultPlayer() {
+    if (!core_->settings().checkDefault) return;
+    for (const QString& e : FileTypes::videoExtensions())
+        if (FileTypes::isDefault(e)) return;
+    QMessageBox box(QMessageBox::Question, "WallPlayer", T("WallPlayer is not the default video player. Set it now?"));
+    auto* yes = box.addButton(T("Yes"), QMessageBox::YesRole);
+    auto* never = box.addButton(T("Do not ask again"), QMessageBox::DestructiveRole);
+    box.setEscapeButton(box.addButton(T("No"), QMessageBox::NoRole));
+    box.setWindowFlag(Qt::WindowStaysOnTopHint);
+    box.exec();
+    if (box.clickedButton() == yes) {
+        chooseDefaultPlayer();
+    } else if (box.clickedButton() == never) {
+        core_->settings().checkDefault = false;
+        core_->saveLater();
+    }
+}
+
+void Ui::quit() {
+    if (core_->settings().askOnClose && !offscreen_) {
+        QMessageBox box(QMessageBox::Question, "WallPlayer", T("Close WallPlayer?"), {}, dual() ? panel_ : nullptr);
+        auto* yes = box.addButton(T("Yes"), QMessageBox::YesRole);
+        box.setEscapeButton(box.addButton(T("No"), QMessageBox::NoRole));
+        box.setWindowFlag(Qt::WindowStaysOnTopHint);  // above the bar and the video
+        video_->setCursor(Qt::ArrowCursor);
+        box.exec();
+        if (box.clickedButton() != yes) return;
+    }
+    core_->saveNow();
+    qApp->quit();
+}
+
 void Ui::showBar(bool on) {
     place();
     bar_->setVisible(on);
     if (!on) {
         showPlaylist(false);
         showAdjust(false, false);
+        showSettings(false);
     }
     video_->setCursor(on ? Qt::ArrowCursor : Qt::BlankCursor);
     if (!offscreen_) video_->requestActivate();
@@ -281,24 +370,22 @@ void Ui::perform(Action action) {
     case Action::Monitor4: moveTo(static_cast<int>(action) - static_cast<int>(Action::Monitor1)); break;
     case Action::OpenFiles:
         if (!dual() && !bar_->isVisible()) showBar(true);
-        core_->openChosen(Dialogs::mediaFiles(dual() ? static_cast<QWidget*>(panel_) : bar_));
+        core_->openChosen(Dialogs::mediaFiles(dual() ? static_cast<QWidget*>(panel_) : bar_,
+                                             core_->settings().defaultFolder));
         break;
-    case Action::DefaultPlayer:
-        FileTypes::registerPlayer(QApplication::applicationFilePath());
-        if (!dual()) showBar(false);  // the overlays would cover the Settings window
-        QDesktopServices::openUrl(QUrl(QStringLiteral("ms-settings:defaultapps")));
+    case Action::AppSettings:
+        if (!dual() && !bar_->isVisible()) showBar(true);
+        showSettings(!settings_->isVisible());
         break;
-    case Action::Quit:
-        core_->saveNow();
-        qApp->quit();
-        break;
+    case Action::Quit: quit(); break;
     default: break;
     }
 }
 
 bool Ui::key(QKeyEvent* e) {
     if (e->key() == Qt::Key_Escape) {  // closes panels, then the bar; never leaves full screen
-        if (dual()) core_->setKeystone(false);
+        if (settings_->isVisible()) showSettings(false);
+        else if (dual()) core_->setKeystone(false);
         else if (adjust_->isVisible()) showAdjust(false, false);
         else if (playlist_->isVisible()) showPlaylist(false);
         else if (bar_->isVisible()) showBar(false);
@@ -326,7 +413,7 @@ bool Ui::key(QKeyEvent* e) {
 
 bool Ui::eventFilter(QObject* watched, QEvent* event) {
     if (watched == bar_ && (event->type() == QEvent::Enter || event->type() == QEvent::Leave)) {
-        bar_->setWindowOpacity(event->type() == QEvent::Enter ? 1.0 : idleBarOpacity);
+        bar_->setWindowOpacity(event->type() == QEvent::Enter || !core_->settings().seeThroughBar ? 1.0 : seeThrough);
         return false;
     }
     if (event->type() != QEvent::KeyPress) return false;
@@ -398,13 +485,14 @@ void Ui::askSecondScreen(QScreen* screen) {
     const QRect s = area();
     prompt_->resize(std::max(420, prompt_->width()), prompt_->height());
     prompt_->move(s.center() - prompt_->rect().center());
+    applyLook();
     prompt_->show();
     video_->setCursor(Qt::ArrowCursor);
 }
 
 QList<QWidget*> Ui::visibleWindows() const {
     QList<QWidget*> windows;
-    for (QWidget* w : {bar_, playlist_, adjust_, prompt_})
+    for (QWidget* w : {bar_, playlist_, adjust_, settings_, prompt_})
         if (w && w->isVisible()) windows << w;
     return windows;
 }

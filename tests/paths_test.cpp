@@ -22,7 +22,7 @@ private slots:
     // Writes under a key of its own, never into the real associations.
     void registrationComesAndGoes() {
         const QString root = "HKEY_CURRENT_USER\\Software\\WallPlayer-selftest";
-        FileTypes::registerPlayer("C:/Program Files/WallPlayer/WallPlayer.exe", root);
+        FileTypes::registerPlayer("C:/Program Files/WallPlayer/WallPlayer.exe", {"mp4", "mkv", "png", "vwplaylist"}, root);
         {
             QSettings reg(root, QSettings::NativeFormat);
             QCOMPARE(reg.value("Classes/WallPlayer.Video/shell/open/command/.").toString(),
@@ -30,6 +30,16 @@ private slots:
             QCOMPARE(reg.value("WallPlayer/Capabilities/FileAssociations/.mp4").toString(), QString("WallPlayer.Video"));
             QVERIFY(reg.contains("Classes/.mkv/OpenWithProgids/WallPlayer.Video"));
             QCOMPARE(reg.value("Classes/.vwplaylist/.").toString(), QString("WallPlayer.Playlist"));
+            QVERIFY(reg.contains("Classes/.png/OpenWithProgids/WallPlayer.Video"));
+            QVERIFY(!reg.contains("Classes/.avi/OpenWithProgids/WallPlayer.Video"));  // not ticked
+        }
+        QVERIFY(!FileTypes::isDefault("wallplayer-selftest"));
+        // Ticking fewer types takes the others away.
+        FileTypes::registerPlayer("C:/WallPlayer.exe", {"mp4"}, root);
+        {
+            QSettings reg(root, QSettings::NativeFormat);
+            QVERIFY(!reg.contains("Classes/.mkv/OpenWithProgids/WallPlayer.Video"));
+            QVERIFY(!reg.contains("Classes/.vwplaylist/."));
         }
         FileTypes::unregisterPlayer(root);
         QSettings reg(root, QSettings::NativeFormat);

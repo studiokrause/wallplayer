@@ -93,6 +93,16 @@ void paintIcon(QPainter& p, Icon icon, QPointF c, const QColor& color) {
         p.drawLine(QPointF(-7, -7), QPointF(7, 7));
         p.drawLine(QPointF(-7, 7), QPointF(7, -7));
         break;
+    case Icon::Gear:
+        p.setPen(QPen(color, 3, Qt::SolidLine, Qt::FlatCap));
+        for (int tooth = 0; tooth < 8; ++tooth) {
+            p.drawLine(QPointF(0, -5.5), QPointF(0, -8.5));
+            p.rotate(45);
+        }
+        p.setPen(QPen(color, 2.4));
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(QPointF(0, 0), 4.8, 4.8);
+        break;
     case Icon::Open:  // a folder
         p.setPen(line);
         p.setBrush(Qt::NoBrush);

@@ -95,6 +95,10 @@ void MpvPlayer::setVolume(int percent) {
     mpv_set_property_async(mpv_, 0, "volume", MPV_FORMAT_DOUBLE, &value);
 }
 
+void MpvPlayer::setPictureSeconds(int seconds) {
+    command({"set", "image-display-duration", QByteArray::number(seconds)});
+}
+
 void MpvPlayer::seekBy(double seconds) { command({"seek", QByteArray::number(seconds), "relative+exact"}); }
 void MpvPlayer::seekTo(double seconds) { command({"seek", QByteArray::number(seconds), "absolute+exact"}); }
 

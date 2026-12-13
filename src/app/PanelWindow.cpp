@@ -111,7 +111,7 @@ PanelWindow::PanelWindow(AppCore* core, Thumbnailer* thumbs, QWidget* parent) : 
     middle->addLayout(right, 1);
     right->addWidget(new PreviewView(core_), 1);
     adjust_ = new AdjustPanel(core_);
-    adjust_->setFixedHeight(380);
+    adjust_->setFixedHeight(432);
     right->addWidget(adjust_);
     column->addWidget(new ControlBar(core_, false));
 
@@ -119,6 +119,11 @@ PanelWindow::PanelWindow(AppCore* core, Thumbnailer* thumbs, QWidget* parent) : 
     connect(timer, &QTimer::timeout, this, [this] { refresh(); });
     timer->start(100);
     connect(core_, &AppCore::pictureChanged, this, [this] { update(); });
+}
+
+void PanelWindow::closeEvent(QCloseEvent* e) {
+    e->ignore();  // the program closes, or the person changes their mind
+    core_->command(Action::Quit);
 }
 
 void PanelWindow::refresh() {

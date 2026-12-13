@@ -16,7 +16,7 @@ unpack it anywhere and run `WallPlayer\WallPlayer.exe`. Windows 10 or 11, 64-bit
 - Full screen, looping list, the next file prepared in advance.
 - Every button has a caption and shows its keyboard shortcut.
 - Corner pin (keystone) with a yellow crosshair running across the whole output.
-- Rotation, mirroring, cropping of each side, black and white point, gamma, contrast, saturation.
+- Rotation, mirroring, scaling in width and height, cropping of each side, black and white point, gamma, contrast, saturation.
 - Choice of scaling filters, 2× supersampling.
 - Every slider has its own reset button.
 - One button for every monitor moves the picture there.
@@ -49,6 +49,7 @@ The full list is in the [User Guide](docs/User-Guide.md).
 | I / O / X | set In, set Out, clear both |
 | P, C, G | playlist, colour, geometry |
 | Esc | close the open window, then the bar |
+| Ctrl+, | settings |
 | Alt+F4 / Ctrl+Q | quit |
 
 ## Build

@@ -5,6 +5,7 @@
 #include <QStringList>
 
 #include "core/Engine.h"
+#include "core/FileTypes.h"
 #include "core/Trim.h"
 #include "render/Warp.h"
 
@@ -22,6 +23,12 @@ struct Settings {
     enum class SecondScreen { Ask, Always, Never };
 
     QString language = "en";
+    QString defaultFolder;  // for the file windows, empty = where the last one was
+    bool seeThroughBar = true, seeThroughWindows = true;
+    bool askOnClose = false;
+    bool checkDefault = false;  // at start, ask to be the default player
+    int pictureSeconds = 10;
+    QStringList associate = FileTypes::usualTypes();  // types the program is offered for
     int volume = 100;
     bool muted = false;
     Engine::Loop loop = Engine::Loop::List;
