@@ -124,6 +124,9 @@ and drag anywhere (on the output, or on the preview of the control panel) and th
 the mouse does. The arrow keys move the chosen corner by 1 pixel, with Shift by 10. The crosshair can be
 switched off.
 
+A red crosshair marks the same corner of the picture itself. It stands apart from the yellow one when the
+picture does not fill the screen (another shape of the video, scaling). You always drag the yellow one.
+
 The panel also shows X and Y of every corner in pixels of the output. They follow the mouse and the
 arrows, can be typed in (Enter applies) and each has its own "Reset".
 
