@@ -5,7 +5,6 @@
 AppId={{8739866F-57D3-4075-B4D6-17967C025454}
 AppName={#App}
 AppVersion={#AppVersion}
-AppVerName={#App} {#AppVersion} by studio.krause
 AppPublisher=Studio Krause
 AppPublisherURL=https://github.com/studiokrause/wallplayer
 AppUpdatesURL=https://github.com/studiokrause/wallplayer/releases

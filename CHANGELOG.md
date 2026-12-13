@@ -4,7 +4,7 @@
 
 - Link buttons (a chain) in the geometry panel: width and height scale together (on at first), and top with
   bottom or left with right cropping can be moved together.
-- The settings and the installer name the maker after the version: "by studio.krause".
+- The settings name the maker next to the version number.
 
 ## 1.2 - 2026-12-13
 
