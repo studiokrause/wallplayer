@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4 - not released yet
+## 1.4 - 2026-12-13
 
 - "Shift" in the geometry panel: the picture moves left or right and up or down, by up to 300% of the
   screen.
