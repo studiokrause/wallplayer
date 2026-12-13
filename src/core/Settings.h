@@ -16,7 +16,7 @@ struct Picture {
 };
 
 // Everything is kept in files in the profile folder, not in the registry:
-// settings.json and playlist.m3u8.
+// settings.json and playlist.vwplaylist.
 struct Settings {
     enum class SecondScreen { Ask, Always, Never };
 
@@ -31,6 +31,8 @@ struct Settings {
     QHash<QString, Trim> trims;        // In and Out points by file path
 
     static QString profileDir();  // WALLPLAYER_PROFILE or %APPDATA%\WallPlayer
+    static QString ownPlaylist();      // where the current list is saved
+    static QString currentPlaylist();  // where it is read from (older versions wrote playlist.m3u8)
     void load();
     void save() const;
 

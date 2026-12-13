@@ -11,7 +11,7 @@ class PathsTest : public QObject {
 private slots:
     void playlistKeepsNetworkAndLongPaths() {
         QTemporaryDir dir;
-        const QString list = dir.filePath("list.m3u8");
+        const QString list = dir.filePath("list.vwplaylist");
         const QStringList files{"//server/share/films/Zażółć gęślą.mp4",
                                 "C:/" + QString("very long folder name/").repeated(20) + "film.mp4"};
         QVERIFY(files[1].size() > 260);
@@ -29,11 +29,13 @@ private slots:
                      QString("\"C:\\Program Files\\WallPlayer\\WallPlayer.exe\" \"%1\""));
             QCOMPARE(reg.value("WallPlayer/Capabilities/FileAssociations/.mp4").toString(), QString("WallPlayer.Video"));
             QVERIFY(reg.contains("Classes/.mkv/OpenWithProgids/WallPlayer.Video"));
+            QCOMPARE(reg.value("Classes/.vwplaylist/.").toString(), QString("WallPlayer.Playlist"));
         }
         FileTypes::unregisterPlayer(root);
         QSettings reg(root, QSettings::NativeFormat);
         QVERIFY(!reg.contains("RegisteredApplications/WallPlayer"));
         QVERIFY(!reg.contains("Classes/WallPlayer.Video/."));
+        QVERIFY(!reg.contains("Classes/.vwplaylist/."));
         reg.clear();
         QSettings("HKEY_CURRENT_USER\\Software", QSettings::NativeFormat).remove("WallPlayer-selftest");
     }

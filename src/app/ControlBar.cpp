@@ -50,6 +50,11 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent) : QWidget(
     percent_ = new QLabel;
     percent_->setFixedWidth(38);
     top->addWidget(percent_);
+    auto* loudness = new QPushButton(T("Reset"));
+    loudness->setObjectName("reset");
+    loudness->setFocusPolicy(Qt::NoFocus);
+    top->addWidget(loudness);
+    connect(loudness, &QPushButton::clicked, this, [this] { core_->setVolume(Settings{}.volume); });
     connect(seek_, &SeekBar::seek, this, [this](double s) { core_->engine()->seekTo(s); });
     connect(volume_, &QSlider::valueChanged, this, [this](int v) { core_->setVolume(v); });
 
@@ -57,6 +62,8 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent) : QWidget(
     row->setSpacing(4);
     column->addLayout(row);
     row->addStretch();
+    add(row, Action::OpenFiles);
+    row->addSpacing(10);
     add(row, Action::PlayStop);
     add(row, Action::Pause);
     row->addSpacing(10);
@@ -113,6 +120,7 @@ void ControlBar::refresh() {
         QString caption;
         QColor accent;
         switch (action) {
+        case Action::OpenFiles: icon = Icon::Open; caption = T("Open"); break;
         case Action::PlayStop:
             icon = playing && !paused ? Icon::Stop : Icon::Play;
             caption = playing && !paused ? T("Stop") : T("Play");

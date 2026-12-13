@@ -19,6 +19,11 @@ Windows "Default apps" page, where you choose it as the video player (Windows le
 The same registration is done by `WallPlayer.exe --register` and removed by `WallPlayer.exe --unregister`.
 Register again after moving the program folder.
 
+## Opening files
+
+"Open", the first button of the bar (**Ctrl+O**), takes videos, pictures and playlists. The chosen files are
+added to the playlist and the first of them plays; a playlist chosen on its own replaces the list.
+
 ## One screen
 
 **Tab** (or a double click on the picture) shows and hides the control bar. **Esc** closes an open panel;
@@ -54,6 +59,7 @@ to the primary one.
 | C | colour panel |
 | G | geometry panel |
 | F | full screen |
+| Ctrl+O | open files |
 | Ctrl+1 … Ctrl+4 | move the picture to that monitor |
 | Tab | show or hide the controls |
 | Ctrl+Q | quit |
@@ -66,7 +72,7 @@ to the primary one.
 - Double click plays a file. Drag rows to change the order.
 - The file on screen has a green background. Scissors mark a file with In or Out points; the time next to
   them is the length that is played.
-- "Save list" and "Load list" work with `.m3u8` files.
+- "Save list" writes `.vwplaylist` files (the text format of `.m3u8`); "Load list" also reads `.m3u8` and `.m3u`.
 
 ## In and Out points
 
@@ -82,9 +88,10 @@ the mouse does. The arrow keys move the chosen corner by 1 pixel, with Shift by 
 switched off.
 
 Rotation, mirroring, cropping and the scaling filter are in the same panel. Colour settings are in the
-colour panel (**C**). Both are remembered separately for every screen.
+colour panel (**C**). Both are remembered separately for every screen. Every slider, the volume one too, has a
+"Reset" button that returns it to the neutral value.
 
 ## Where settings are kept
 
-`%APPDATA%\WallPlayer\settings.json` and `playlist.m3u8`. Set the `WALLPLAYER_PROFILE` environment variable
+`%APPDATA%\WallPlayer\settings.json` and `playlist.vwplaylist`. Set the `WALLPLAYER_PROFILE` environment variable
 to use another folder. Thumbnails are cached in `%LOCALAPPDATA%\WallPlayer\thumbs`.

@@ -4,7 +4,7 @@
 #include <QWidget>
 
 enum class Icon { Play, Stop, Pause, Back, Forward, Previous, Next, Loop, VolumeUp, VolumeDown, Mute, Playlist, Colour,
-                  Geometry, FullScreen, Hide, Monitor };
+                  Geometry, FullScreen, Hide, Monitor, Open };
 
 // Icon, caption and keyboard shortcut in one button.
 class ControlButton : public QAbstractButton {
@@ -12,7 +12,8 @@ public:
     explicit ControlButton(QWidget* parent = nullptr);
     void set(Icon icon, const QString& caption, const QString& shortcut);
     void setAccent(const QColor& color);  // invalid = normal button
-    QSize sizeHint() const override { return {86, 66}; }
+    QSize sizeHint() const override { return {82, 66}; }
+    QSize minimumSizeHint() const override { return {56, 66}; }  // many buttons on a small screen
 
 protected:
     void paintEvent(QPaintEvent*) override;

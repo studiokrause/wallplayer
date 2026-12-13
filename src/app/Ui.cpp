@@ -13,6 +13,7 @@
 
 #include "app/AdjustPanel.h"
 #include "app/ControlBar.h"
+#include "app/Dialogs.h"
 #include "app/PanelWindow.h"
 #include "app/PlaylistView.h"
 #include "app/Shortcuts.h"
@@ -185,6 +186,10 @@ void Ui::perform(Action action) {
     case Action::Monitor2:
     case Action::Monitor3:
     case Action::Monitor4: moveTo(static_cast<int>(action) - static_cast<int>(Action::Monitor1)); break;
+    case Action::OpenFiles:
+        if (!dual() && !bar_->isVisible()) showBar(true);
+        core_->openChosen(Dialogs::mediaFiles(dual() ? static_cast<QWidget*>(panel_) : bar_));
+        break;
     case Action::DefaultPlayer:
         FileTypes::registerPlayer(QApplication::applicationFilePath());
         if (!dual()) showBar(false);  // the overlays would cover the Settings window

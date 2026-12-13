@@ -68,6 +68,13 @@ QString Settings::profileDir() {
     return dir;
 }
 
+QString Settings::ownPlaylist() { return profileDir() + "/playlist.vwplaylist"; }
+
+QString Settings::currentPlaylist() {
+    const QString older = profileDir() + "/playlist.m3u8";
+    return !QFile::exists(ownPlaylist()) && QFile::exists(older) ? older : ownPlaylist();
+}
+
 void Settings::load() {
     QFile file(profileDir() + "/settings.json");
     if (!file.open(QIODevice::ReadOnly)) return;

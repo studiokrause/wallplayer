@@ -31,14 +31,20 @@ void paintIcon(QPainter& p, Icon icon, QPointF c, const QColor& color) {
     case Icon::Forward: triangle(-9, 9, 6); triangle(0, 9, 6); break;
     case Icon::Previous: p.drawRect(QRectF(-10, -6, 2.5, 12)); triangle(1, -8, 6); triangle(9, -8, 6); break;
     case Icon::Next: triangle(-9, 8, 6); triangle(-1, 8, 6); p.drawRect(QRectF(7.5, -6, 2.5, 12)); break;
-    case Icon::Loop:
-        p.setPen(line);
+    case Icon::Loop: {  // infinity
+        QPainterPath eight;
+        eight.moveTo(0, 0);
+        eight.cubicTo(3, -4, 4.5, -6, 7, -6);
+        eight.cubicTo(12.5, -6, 12.5, 6, 7, 6);
+        eight.cubicTo(4.5, 6, 3, 4, 0, 0);
+        eight.cubicTo(-3, -4, -4.5, -6, -7, -6);
+        eight.cubicTo(-12.5, -6, -12.5, 6, -7, 6);
+        eight.cubicTo(-4.5, 6, -3, 4, 0, 0);
+        p.setPen(QPen(color, 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.setBrush(Qt::NoBrush);
-        p.drawArc(QRectF(-8, -7, 16, 14), 40 * 16, 290 * 16);
-        p.setPen(Qt::NoPen);
-        p.setBrush(color);
-        p.drawPolygon(QPolygonF{{3, -9}, {10, -5}, {3, -1}});
+        p.drawPath(eight);
         break;
+    }
     case Icon::VolumeUp:
     case Icon::VolumeDown:
         speaker();
@@ -81,6 +87,11 @@ void paintIcon(QPainter& p, Icon icon, QPointF c, const QColor& color) {
                 p.drawLine(QPointF(sx * 9, sy * 7), QPointF(sx * 4, sy * 7));
                 p.drawLine(QPointF(sx * 9, sy * 7), QPointF(sx * 9, sy * 3));
             }
+        break;
+    case Icon::Open:  // a folder
+        p.setPen(line);
+        p.setBrush(Qt::NoBrush);
+        p.drawPolygon(QPolygonF{{-10, -7}, {-3, -7}, {0, -4}, {10, -4}, {10, 7}, {-10, 7}});
         break;
     case Icon::Monitor:
         p.setPen(line);
@@ -138,6 +149,7 @@ void Fader::pick(QMouseEvent* e) {
 }
 
 ControlButton::ControlButton(QWidget* parent) : QAbstractButton(parent) {
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     setFocusPolicy(Qt::NoFocus);
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
 }

@@ -10,7 +10,8 @@ class RenderThread;
 enum class Action {
     PlayStop, Pause, Back, Forward, Previous, Next, Loop, VolumeUp, VolumeDown, Mute,
     Playlist, Colour, Geometry, FullScreen, ToggleUi, Quit, MarkIn, MarkOut, ClearMarks, DefaultPlayer,
-    Monitor1, Monitor2, Monitor3, Monitor4  // keep together: the number is counted from Monitor1
+    Monitor1, Monitor2, Monitor3, Monitor4,  // keep together: the number is counted from Monitor1
+    OpenFiles
 };
 
 // The state of the program, without any window.
@@ -33,9 +34,11 @@ public:
     void start();  // plays the list from the beginning, if there is one
     void open(const QStringList& paths);  // what the program was started with
     void openFile(const QString& file);   // one file on its own, the playlist stays as saved
+    void openChosen(const QStringList& files);  // picked with the Open button: added and played
     bool single() const { return !single_.isEmpty(); }
     static bool isMedia(const QString& path);
     static bool isPicture(const QString& path);  // a still image
+    static bool isPlaylist(const QString& path);
     void loadList(const QString& file);          // replaces the playlist
     void saveList(const QString& file);
 

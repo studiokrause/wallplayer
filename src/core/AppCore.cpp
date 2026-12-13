@@ -22,7 +22,7 @@ AppCore::AppCore(Engine* engine, RenderThread* renderer, QObject* parent)
     engine_->setLoop(settings_.loop);
     engine_->setVolume(settings_.volume);
     engine_->setMuted(settings_.muted);
-    files_ = Settings::readPlaylist(Settings::profileDir() + "/playlist.m3u8", &settings_.trims);
+    files_ = Settings::readPlaylist(Settings::currentPlaylist(), &settings_.trims);
     engine_->setTrims(settings_.trims);
     connect(engine_, &Engine::changed, this, &AppCore::changed);
     saveTimer_.setSingleShot(true);
@@ -99,7 +99,7 @@ void AppCore::mark(Action action) {
     else
         settings_.trims.remove(file);
     engine_->setTrim(file, trim);
-    saveList(Settings::profileDir() + "/playlist.m3u8");
+    saveList(Settings::ownPlaylist());
     saveLater();
     emit changed();
 }
@@ -115,8 +115,34 @@ void AppCore::loadList(const QString& file) {
 void AppCore::saveList(const QString& file) { Settings::writePlaylist(file, files_, settings_.trims); }
 
 bool AppCore::isPicture(const QString& path) {
-    static const QStringList extensions{"jpg", "jpeg", "png", "bmp", "webp", "tif", "tiff"};
-    return extensions.contains(QFileInfo(path).suffix().toLower());
+    return FileTypes::pictureExtensions().contains(QFileInfo(path).suffix().toLower());
+}
+
+bool AppCore::isPlaylist(const QString& path) {
+    return FileTypes::playlistExtensions().contains(QFileInfo(path).suffix().toLower());
+}
+
+void AppCore::openChosen(const QStringList& files) {
+    if (files.isEmpty()) return;
+    if (files.size() == 1 && isPlaylist(files.first())) {
+        loadList(files.first());
+        return;
+    }
+    if (files.size() == 1) {
+        if (single()) {
+            openFile(files.first());
+            return;
+        }
+        // Already on the list: play it there instead of adding it again.
+        const int at = files_.indexOf(QFileInfo(files.first()).absoluteFilePath());
+        if (at >= 0) {
+            playIndex(at);
+            return;
+        }
+    }
+    const qsizetype first = files_.size();
+    addPaths(files);
+    if (files_.size() > first) playIndex(int(first));
 }
 
 void AppCore::setVolume(int percent) {
@@ -140,9 +166,8 @@ bool AppCore::isMedia(const QString& path) {
 void AppCore::open(const QStringList& paths) {
     if (paths.isEmpty()) return;
     if (paths.size() == 1) {
-        const QString suffix = QFileInfo(paths.first()).suffix().toLower();
         // A media file is not looked up first: an unreachable network share would freeze the window.
-        if (isMedia(paths.first()) || (suffix != "m3u8" && suffix != "m3u" && !QFileInfo(paths.first()).isDir())) {
+        if (isMedia(paths.first()) || (!isPlaylist(paths.first()) && !QFileInfo(paths.first()).isDir())) {
             openFile(paths.first());
             return;
         }
@@ -180,8 +205,7 @@ void AppCore::addPaths(const QStringList& paths) {
             }
             std::sort(found.begin(), found.end(), natural);
             added << found;
-        } else if (info.suffix().compare("m3u8", Qt::CaseInsensitive) == 0 ||
-                   info.suffix().compare("m3u", Qt::CaseInsensitive) == 0) {
+        } else if (isPlaylist(path)) {
             added << Settings::readPlaylist(path, &settings_.trims);
         } else if (info.isFile() && isMedia(path)) {
             added << info.absoluteFilePath();
@@ -197,7 +221,7 @@ void AppCore::addPaths(const QStringList& paths) {
 void AppCore::setFiles(const QStringList& files, bool save) {
     single_.clear();
     files_ = files;
-    if (save) saveList(Settings::profileDir() + "/playlist.m3u8");
+    if (save) saveList(Settings::ownPlaylist());
     engine_->setFiles(files_);
     emit playlistChanged();
     emit changed();

@@ -35,16 +35,27 @@ void AdjustPanel::slider(QGridLayout* grid, int row, int column, const char* nam
     grid->addWidget(label, row, column);
     grid->addWidget(s, row, column + 1);
     grid->addWidget(value, row, column + 2);
+    auto* back = new QPushButton(T("Reset"));
+    back->setObjectName("reset");
+    back->setFocusPolicy(Qt::NoFocus);
+    grid->addWidget(back, row, column + 3);
+    const double neutral = get(Picture{});
+    connect(back, &QPushButton::clicked, this, [this, set, neutral] {
+        Picture p = core_->picture();
+        set(p, neutral);
+        core_->setPicture(p);
+    });
     connect(s, &QSlider::valueChanged, this, [this, set](int v) {
         Picture p = core_->picture();
         set(p, v / 100.0);
         core_->setPicture(p);
     });
-    refreshers_.append([this, s, value, get] {
+    refreshers_.append([this, s, value, back, get, neutral] {
         const QSignalBlocker block(s);
         const double v = get(core_->picture());
         s->setValue(static_cast<int>(std::lround(v * 100)));
         value->setText(QString::number(v, 'f', 2));
+        back->setEnabled(std::abs(v - neutral) > 0.004);
     });
 }
 
@@ -106,12 +117,12 @@ QWidget* AdjustPanel::geometryTab() {
            [](Picture& p, double v) { p.geometry.cropLeft = v; });
     slider(crop, 1, 0, "From right", 0, 0.45, [](const Picture& p) { return p.geometry.cropRight; },
            [](Picture& p, double v) { p.geometry.cropRight = v; });
-    slider(crop, 0, 3, "From top", 0, 0.45, [](const Picture& p) { return p.geometry.cropTop; },
+    slider(crop, 0, 4, "From top", 0, 0.45, [](const Picture& p) { return p.geometry.cropTop; },
            [](Picture& p, double v) { p.geometry.cropTop = v; });
-    slider(crop, 1, 3, "From bottom", 0, 0.45, [](const Picture& p) { return p.geometry.cropBottom; },
+    slider(crop, 1, 4, "From bottom", 0, 0.45, [](const Picture& p) { return p.geometry.cropBottom; },
            [](Picture& p, double v) { p.geometry.cropBottom = v; });
     crop->setColumnStretch(1, 1);
-    crop->setColumnStretch(4, 1);
+    crop->setColumnStretch(5, 1);
     grid->addWidget(cropping, 1, 0, 2, 9);
 
     auto* fit = new QComboBox;

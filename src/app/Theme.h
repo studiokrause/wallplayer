@@ -22,6 +22,8 @@ inline QString styleSheet() {
 QWidget { background:#1f1f1f; color:#d6d6d6; font-family:"Open Sans","Segoe UI"; font-size:12px; }
 QToolTip { background:#141414; color:#d6d6d6; border:1px solid #3b3b3b; }
 #bar, #bar QWidget { background:#262626; }
+QPushButton#reset { padding:1px 8px; min-height:16px; }
+QPushButton#reset:disabled { color:#6a6a6a; }
 #bar QPushButton { background:#333; }
 #bar QPushButton:hover { background:#3c3c3c; }
 #bar QPushButton:checked { background:#e8842a; color:#151515; }

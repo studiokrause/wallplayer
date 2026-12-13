@@ -14,6 +14,7 @@
 #include <QStyledItemDelegate>
 #include <QVBoxLayout>
 
+#include "app/Dialogs.h"
 #include "app/Theme.h"
 #include "app/Widgets.h"
 #include "core/Lang.h"
@@ -172,7 +173,7 @@ PlaylistView::PlaylistView(AppCore* core, Thumbnailer* thumbs, QWidget* parent)
         grid->addWidget(b, row, col, 1, columns);
         connect(b, &QPushButton::clicked, this, action);
     };
-    button("Add files", 0, 0, [this] { core_->addPaths(QFileDialog::getOpenFileNames(this)); });
+    button("Add files", 0, 0, [this] { core_->addPaths(Dialogs::mediaFiles(this)); });
     button("Add folder", 0, 1, [this] {
         const QString dir = QFileDialog::getExistingDirectory(this);
         if (!dir.isEmpty()) core_->addPaths({dir});
@@ -180,11 +181,11 @@ PlaylistView::PlaylistView(AppCore* core, Thumbnailer* thumbs, QWidget* parent)
     button("Remove from list", 1, 0, [this] { removeSelected(); });
     button("Clear list", 1, 1, [this] { core_->setFiles({}); });
     button("Save list", 2, 0, [this] {
-        const QString file = QFileDialog::getSaveFileName(this, {}, {}, "M3U8 (*.m3u8)");
+        const QString file = Dialogs::savePlaylist(this);
         if (!file.isEmpty()) core_->saveList(file);
     });
     button("Load list", 2, 1, [this] {
-        const QString file = QFileDialog::getOpenFileName(this, {}, {}, "M3U8 (*.m3u8 *.m3u)");
+        const QString file = Dialogs::openPlaylist(this);
         if (!file.isEmpty()) core_->loadList(file);
     });
     button("Set as default player", 3, 0, [this] { core_->command(Action::DefaultPlayer); }, 2);
