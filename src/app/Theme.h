@@ -25,8 +25,9 @@ QToolTip { background:#141414; color:#d6d6d6; border:1px solid #3b3b3b; }
 QPushButton#reset { padding:1px 8px; min-height:16px; }
 QPushButton#reset:disabled { color:#6a6a6a; }
 #bar QPushButton { background:#333; }
-#bar QPushButton:hover { background:#3c3c3c; }
+#bar QPushButton:hover { background:#4a4a4a; }
 #bar QPushButton:checked { background:#e8842a; color:#151515; }
+#bar QPushButton:pressed { background:#151515; color:#f4f4f4; }
 #header { background:#262626; border-bottom:1px solid #151515; }
 #header QWidget, #side, #side QWidget { background:#262626; }
 #cell { border-right:1px solid #151515; }
@@ -37,8 +38,10 @@ QLabel#big { font-size:18px; color:#f0f0f0; }
 QLabel#dim { color:#9d9d9d; font-size:11px; }
 QPushButton { background:#333; border:1px solid #151515; color:#d6d6d6; font-size:11px; font-weight:600;
               min-height:24px; padding:0 10px; border-radius:2px; }
-QPushButton:hover { background:#3c3c3c; }
+QPushButton:hover { background:#4a4a4a; border-color:#f4f4f4; }
 QPushButton:checked { background:#e8842a; color:#151515; }
+QPushButton:pressed { background:#151515; color:#f4f4f4; border-color:#e8842a; }
+QPushButton:disabled:hover { border-color:#151515; }
 QGroupBox { background:transparent; border:1px solid #3a3a3a; border-radius:3px; margin-top:8px; padding-top:6px; }
 QGroupBox::title { subcontrol-origin:margin; left:10px; padding:0 4px; color:#9d9d9d; font-size:11px; font-weight:700; }
 QSlider { background:transparent; }

@@ -173,12 +173,21 @@ void ControlButton::setAccent(const QColor& color) {
 void ControlButton::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    const bool lit = accent_.isValid();
-    p.setPen(Theme::edge);
-    p.setBrush(lit ? accent_ : (isDown() || underMouse() ? Theme::hover : Theme::button));
-    p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 3, 3);
+    const bool lit = accent_.isValid(), down = isDown(), over = underMouse();
+    const QColor white(0xf4, 0xf4, 0xf4);
+    // Under the mouse and pressed both get a thick outline that reads over any fill.
+    QColor fill = lit ? accent_ : Theme::button;
+    if (down)
+        fill = lit ? accent_.darker(135) : Theme::edge;
+    else if (over)
+        fill = lit ? accent_.lighter(115) : QColor(0x4a, 0x4a, 0x4a);
+    p.setPen(down ? QPen(lit ? white : Theme::orange, 2) : over ? QPen(white, 2) : QPen(Theme::edge, 1));
+    p.setBrush(fill);
+    const double inset = down || over ? 1 : 0.5;
+    p.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 3, 3);
+    if (down) p.translate(0, 1);
     const QColor ink = lit ? QColor(0x10, 0x10, 0x10) : Theme::t1;
-    paintIcon(p, icon_, QPointF(width() / 2.0, 18), ink);
+    paintIcon(p, icon_, QPointF(width() / 2.0, 17), ink);
     p.setPen(ink);
     // Long translations get a smaller font instead of being cut.
     int size = 11;
@@ -186,10 +195,17 @@ void ControlButton::paintEvent(QPaintEvent*) {
     while (size > 8 && QFontMetrics(font).horizontalAdvance(caption_.toUpper()) > width() - 6)
         font = Theme::font(--size, QFont::Bold);
     p.setFont(font);
-    p.drawText(QRect(0, 30, width(), 17), Qt::AlignCenter, caption_.toUpper());
-    p.setFont(Theme::font(10));
-    p.setPen(lit ? QColor(0, 0, 0, 170) : Theme::t2);
-    p.drawText(QRect(0, 47, width(), 14), Qt::AlignCenter, shortcut_);
+    p.drawText(QRect(0, 28, width(), 17), Qt::AlignCenter, caption_.toUpper());
+    if (shortcut_.isEmpty()) return;
+    // The shortcut looks like a key: light text on a dark cap.
+    p.setFont(Theme::font(11, QFont::DemiBold));
+    const double keyWidth = std::min(QFontMetricsF(p.font()).horizontalAdvance(shortcut_) + 12, width() - 6.0);
+    const QRectF key((width() - std::max(keyWidth, 22.0)) / 2.0, 46.5, std::max(keyWidth, 22.0), 16);
+    p.setPen(QPen(QColor(0x70, 0x70, 0x70), 1));
+    p.setBrush(QColor(0x12, 0x12, 0x12));
+    p.drawRoundedRect(key, 3, 3);
+    p.setPen(white);
+    p.drawText(key, Qt::AlignCenter, shortcut_);
 }
 
 SeekBar::SeekBar(QWidget* parent) : QWidget(parent) { setFixedHeight(26); }
