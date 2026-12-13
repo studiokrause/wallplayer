@@ -12,6 +12,7 @@ public:
     explicit ControlButton(QWidget* parent = nullptr);
     void set(Icon icon, const QString& caption, const QString& shortcut);
     void setAccent(const QColor& color);  // invalid = normal button
+    void setTint(const QColor& color) { tint_ = color; }  // colour of the button's group
     QSize sizeHint() const override { return {82, 66}; }
     QSize minimumSizeHint() const override { return {56, 66}; }  // many buttons on a small screen
 
@@ -23,7 +24,7 @@ protected:
 private:
     Icon icon_ = Icon::Play;
     QString caption_, shortcut_;
-    QColor accent_;
+    QColor accent_, tint_;
 };
 
 // Slider with a round knob; the line in the middle of the knob marks the exact value.

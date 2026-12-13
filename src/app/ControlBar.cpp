@@ -62,22 +62,22 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent) : QWidget(
     auto* row = new QHBoxLayout;
     row->setSpacing(4);
     column->addLayout(row);
-    const auto group = [this, row](std::initializer_list<Action> actions) {
+    const auto group = [this, row](QColor tint, std::initializer_list<Action> actions) {
         if (row->count()) {
             row->addSpacing(12);  // the least that keeps two groups apart
             row->addStretch(1);
         }
-        for (Action a : actions) add(row, a);
+        for (Action a : actions) add(row, a)->setTint(tint);
     };
-    group({Action::OpenFiles});
-    group({Action::PlayStop, Action::Pause, Action::Previous, Action::Back, Action::Forward, Action::Next, Action::Loop,
+    group(QColor(0x9aa8bd), {Action::OpenFiles});
+    group(QColor(0x4aa3f0), {Action::PlayStop, Action::Pause, Action::Previous, Action::Back, Action::Forward, Action::Next, Action::Loop,
            Action::Playlist});
-    group({Action::Colour, Action::Geometry});
-    group({Action::Mute, Action::VolumeDown, Action::VolumeUp});
+    group(QColor(0xb98be0), {Action::Colour, Action::Geometry});
+    group(QColor(0x34c2b0), {Action::Mute, Action::VolumeDown, Action::VolumeUp});
     // Full screen, and where the picture goes: one button for every connected monitor.
-    group({Action::FullScreen, Action::Monitor1, Action::Monitor2, Action::Monitor3, Action::Monitor4});
-    if (withHide) group({Action::ToggleUi});
-    group({Action::Quit});
+    group(QColor(0xdcb354), {Action::FullScreen, Action::Monitor1, Action::Monitor2, Action::Monitor3, Action::Monitor4});
+    if (withHide) group(QColor(0x8c8c8c), {Action::ToggleUi});
+    group(QColor(0xe06060), {Action::Quit});
 
     connect(core_, &AppCore::changed, this, &ControlBar::refresh);
     connect(core_, &AppCore::pictureChanged, this, &ControlBar::refresh);  // moved to another monitor

@@ -22,4 +22,5 @@
 - A "Close" button (Alt+F4) at the end of the bar.
 - Bar buttons in groups spread over the whole width of the screen.
 - Shortcuts drawn as keys; a clear outline under the mouse and while pressed.
+- Each group of bar buttons has its own colour.
 - Six interface languages.

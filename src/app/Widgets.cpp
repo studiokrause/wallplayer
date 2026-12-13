@@ -185,9 +185,12 @@ void ControlButton::paintEvent(QPaintEvent*) {
     p.setBrush(fill);
     const double inset = down || over ? 1 : 0.5;
     p.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 3, 3);
+    // The group shows as a stripe and in the icon; a filled button always means a state.
+    const bool grouped = tint_.isValid() && !lit;
+    if (grouped && !down && !over) p.fillRect(QRectF(3, 0, width() - 6, 3), tint_);
     if (down) p.translate(0, 1);
     const QColor ink = lit ? QColor(0x10, 0x10, 0x10) : Theme::t1;
-    paintIcon(p, icon_, QPointF(width() / 2.0, 17), ink);
+    paintIcon(p, icon_, QPointF(width() / 2.0, 17), grouped ? tint_.lighter(115) : ink);
     p.setPen(ink);
     // Long translations get a smaller font instead of being cut.
     int size = 11;
