@@ -28,6 +28,7 @@ struct Settings {
     bool askOnClose = false;
     bool checkDefault = false;  // at start, ask to be the default player
     int pictureSeconds = 10;
+    int crosshairWidth = 2;  // pixels
     QStringList associate = FileTypes::usualTypes();  // types the program is offered for
     int volume = 100;
     bool muted = false;

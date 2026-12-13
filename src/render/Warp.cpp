@@ -18,8 +18,9 @@ struct Constants {
     float blackLevel, whiteLevel;
     float gammaValue, contrast, saturation;
     int filterMode;
-    int supersample, crosshair, hasVideo, unused;
-    float cornerPos[2];  // the picture corner, output pixels
+    int supersample, crosshair, hasVideo, lineWidth;
+    float cornerPos[4][2];  // the corners of the picture, output pixels
+    float screenSize[2];
 };
 
 const char* kShader = R"(
@@ -31,8 +32,9 @@ cbuffer Constants : register(b0) {
     float blackLevel, whiteLevel;
     float gammaValue, contrast, saturation;
     int filterMode;
-    int supersample, crosshair, hasVideo, unused;
-    float2 cornerPos;
+    int supersample, crosshair, hasVideo, lineWidth;
+    float4 cornerPos[2];  // two points in each
+    float2 screenSize;
 };
 Texture2D video : register(t0);
 SamplerState linearClamp : register(s0);
@@ -120,9 +122,15 @@ float3 grade(float3 c) {
     return saturate(lerp(float3(luma, luma, luma), c, saturation));
 }
 
-bool onCross(float2 offset) {
-    float2 d = abs(offset);
-    return d.x < 1.0 || d.y < 1.0 || length(d) < 5.0;
+// Lines exactly lineWidth pixels wide through the point, and a dot on it. At the edge of the screen the
+// whole line stays visible.
+bool onCross(float2 pixel, float2 centre, float2 screen) {
+    float2 first = floor(centre - lineWidth * 0.5 + 0.5);
+    float2 inside = clamp(first, 0.0, screen - lineWidth);
+    first = lerp(first, inside, step(0.0, centre) * step(centre, screen));
+    float2 at = floor(pixel) - first;
+    bool2 line2 = at >= 0.0 && at < float(lineWidth);
+    return line2.x || line2.y || length(pixel - centre) < max(5.0, lineWidth * 2.0);
 }
 
 float4 pixelMain(float4 position : SV_Position) : SV_Target {
@@ -142,8 +150,12 @@ float4 pixelMain(float4 position : SV_Position) : SV_Target {
     }
     if (crosshair) {
         // Red marks where the picture really ends, yellow the corner that is being moved (on top).
-        if (hasVideo && onCross(pixel - cornerPos)) color = float3(1.0, 0.12, 0.1);
-        if (onCross(pixel - crosshairPos)) color = float3(1.0, 0.88, 0.0);
+        if (hasVideo)
+            [unroll] for (int i = 0; i < 4; ++i) {
+                float2 corner = i < 2 ? (i == 0 ? cornerPos[0].xy : cornerPos[0].zw) : (i == 2 ? cornerPos[1].xy : cornerPos[1].zw);
+                if (onCross(pixel, corner, screenSize)) color = float3(1.0, 0.12, 0.1);
+            }
+        if (onCross(pixel, crosshairPos, screenSize)) color = float3(1.0, 0.88, 0.0);
     }
     return float4(color, 1.0);
 }
@@ -209,9 +221,11 @@ void Warp::draw(ID3D11DeviceContext* context, ID3D11RenderTargetView* target, ID
     if (hasVideo) {
         const float rect[4] = {float(fit.x() / w), float(fit.y() / h), float(fit.width() / w), float(fit.height() / h)};
         std::memcpy(c.fitRect, rect, sizeof rect);
-        const QPointF corner = geom::pictureCorner(g, videoSize, screen, params.crosshairCorner);
-        c.cornerPos[0] = float(corner.x());
-        c.cornerPos[1] = float(corner.y());
+        for (int i = 0; i < 4; ++i) {
+            const QPointF corner = geom::pictureCorner(g, videoSize, screen, i);
+            c.cornerPos[i][0] = float(corner.x());
+            c.cornerPos[i][1] = float(corner.y());
+        }
     }
     c.crosshairPos[0] = float(params.crosshairPos.x() * w);
     c.crosshairPos[1] = float(params.crosshairPos.y() * h);
@@ -224,6 +238,9 @@ void Warp::draw(ID3D11DeviceContext* context, ID3D11RenderTargetView* target, ID
     c.supersample = params.supersample;
     c.crosshair = params.crosshair;
     c.hasVideo = hasVideo;
+    c.lineWidth = params.crosshairWidth;
+    c.screenSize[0] = float(w);
+    c.screenSize[1] = float(h);
 
     // mpv leaves its own state on the shared context, so everything is set again here.
     context->ClearState();

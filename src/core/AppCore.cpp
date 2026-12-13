@@ -155,6 +155,12 @@ void AppCore::setPictureSeconds(int seconds) {
     saveLater();
 }
 
+void AppCore::setCrosshairWidth(int pixels) {
+    settings_.crosshairWidth = pixels;
+    applyView();
+    saveLater();
+}
+
 void AppCore::setLanguage(const QString& code) {
     settings_.language = code;
     Lang::set(code);
@@ -324,6 +330,6 @@ void AppCore::applyView() {
     v.supersample = picture_.supersample;
     v.crosshair = keystone_ && settings_.crosshair;
     v.crosshairPos = pointer_;
-    v.crosshairCorner = corner_;
+    v.crosshairWidth = settings_.crosshairWidth;
     renderer_->setParams(v);
 }

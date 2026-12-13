@@ -71,6 +71,15 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
     grid->addWidget(seconds, 2, 1);
     connect(seconds, &QSpinBox::valueChanged, this, [this](int v) { core_->setPictureSeconds(v); });
 
+    auto* line = new QSpinBox;
+    line->setRange(1, 10);
+    line->setSuffix(QStringLiteral(" px"));
+    line->setValue(core_->settings().crosshairWidth);
+    line->setFocusPolicy(Qt::ClickFocus);
+    grid->addWidget(new QLabel(T("Crosshair line width")), 3, 0);
+    grid->addWidget(line, 3, 1);
+    connect(line, &QSpinBox::valueChanged, this, [this](int v) { core_->setCrosshairWidth(v); });
+
     auto* folder = new QLabel;
     folder->setObjectName("dim");
     folder->setMinimumWidth(10);
@@ -87,8 +96,8 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
     pick->addWidget(folder, 1);
     pick->addWidget(browse);
     pick->addWidget(clear);
-    grid->addWidget(new QLabel(T("Folder for file windows")), 3, 0);
-    grid->addLayout(pick, 3, 1);
+    grid->addWidget(new QLabel(T("Folder for file windows")), 4, 0);
+    grid->addLayout(pick, 4, 1);
     connect(browse, &QPushButton::clicked, this, [this, showFolder] {
         const QString dir = QFileDialog::getExistingDirectory(this, {}, core_->settings().defaultFolder);
         if (dir.isEmpty()) return;

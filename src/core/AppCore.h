@@ -62,6 +62,7 @@ public:
     void setVolume(int percent);
     void setLanguage(const QString& code);
     void setPictureSeconds(int seconds);
+    void setCrosshairWidth(int pixels);
     void saveLater();
     void saveNow();
 

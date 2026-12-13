@@ -15,8 +15,8 @@ unpack it anywhere and run `WallPlayer\WallPlayer.exe`. Windows 10 or 11, 64-bit
 - Videos and still pictures (mpv/FFmpeg inside), hardware decoding through Direct3D 11.
 - Full screen, looping list, the next file prepared in advance.
 - Every button has a caption and shows its keyboard shortcut.
-- Corner pin (keystone) with a yellow crosshair running across the whole output, and a red one in the corner
-  of the picture itself.
+- Corner pin (keystone) with a yellow crosshair running across the whole output, and red ones in the four
+  corners of the picture itself.
 - Rotation, mirroring, scaling in width and height, cropping of each side, black and white point, gamma, contrast, saturation.
 - Choice of scaling filters, 2× supersampling.
 - Every slider has its own reset button.

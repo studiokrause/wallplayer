@@ -38,6 +38,7 @@ The "Settings" button before "Close" (**Ctrl+,**) opens one window with what is 
 - the interface language (changes at once);
 - what to do when a second screen is found: ask, move the picture there, stay;
 - how long a picture stays on screen;
+- the width of the crosshair lines, 1 to 10 pixels;
 - the folder the file windows start in;
 - see-through or solid control bar and windows;
 - ask before closing;
@@ -124,8 +125,9 @@ and drag anywhere (on the output, or on the preview of the control panel) and th
 the mouse does. The arrow keys move the chosen corner by 1 pixel, with Shift by 10. The crosshair can be
 switched off.
 
-A red crosshair marks the same corner of the picture itself. It stands apart from the yellow one when the
-picture does not fill the screen (another shape of the video, scaling). You always drag the yellow one.
+Red crosshairs mark the four corners of the picture itself. They stand apart from the pinned corners when the
+picture does not fill the screen (another shape of the video, scaling). You always drag the yellow one. The
+width of the lines is set in the settings.
 
 The panel also shows X and Y of every corner in pixels of the output. They follow the mouse and the
 arrows, can be typed in (Enter applies) and each has its own "Reset".

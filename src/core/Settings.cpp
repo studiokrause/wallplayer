@@ -92,6 +92,7 @@ void Settings::load() {
     askOnClose = o.value("askOnClose").toBool(askOnClose);
     checkDefault = o.value("checkDefault").toBool(checkDefault);
     pictureSeconds = std::clamp(o.value("pictureSeconds").toInt(pictureSeconds), 1, 3600);
+    crosshairWidth = std::clamp(o.value("crosshairWidth").toInt(crosshairWidth), 1, 10);
     if (o.contains("associate")) {
         associate.clear();
         for (const QJsonValue& v : o.value("associate").toArray()) associate << v.toString();
@@ -134,6 +135,7 @@ void Settings::save() const {
         {"askOnClose", askOnClose},
         {"checkDefault", checkDefault},
         {"pictureSeconds", pictureSeconds},
+        {"crosshairWidth", crosshairWidth},
         {"associate", QJsonArray::fromStringList(associate)},
         {"volume", volume},
         {"muted", muted},
