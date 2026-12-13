@@ -139,12 +139,12 @@ PlaylistView::PlaylistView(AppCore* core, Thumbnailer* thumbs, QWidget* parent)
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(0);
-    auto* title = new QLabel(T("Playlist"));
-    title->setFont(Theme::font(13, QFont::Bold));
-    title->setContentsMargins(12, 8, 12, 8);
+    title_ = new QLabel(T("Playlist"));
+    title_->setFont(Theme::font(13, QFont::Bold));
+    title_->setContentsMargins(12, 8, 12, 8);
     auto* head = new QHBoxLayout;
-    head->setContentsMargins(0, 0, 10, 0);
-    head->addWidget(title);
+    head->setContentsMargins(0, 4, 10, 4);
+    head->addWidget(title_);
     head->addStretch();
     all_ = new QCheckBox(T("Select all"));
     all_->setFocusPolicy(Qt::NoFocus);
@@ -210,6 +210,10 @@ PlaylistView::PlaylistView(AppCore* core, Thumbnailer* thumbs, QWidget* parent)
     });
     connect(thumbs_, &Thumbnailer::done, this, [this] { list_->viewport()->update(); });
     rebuild();
+}
+
+void PlaylistView::hideTitle() {
+    title_->hide();
 }
 
 void PlaylistView::rebuild() {

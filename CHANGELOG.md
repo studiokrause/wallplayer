@@ -17,4 +17,6 @@
 - A reset button next to every slider.
 - Playlists are saved as `.vwplaylist`; `.m3u8` and `.m3u` can still be loaded.
 - X and Y fields for the four corners, each with its own reset.
+- Playlist and settings windows are see-through and can be dragged by their header; the bar fades without
+  the mouse.
 - Six interface languages.

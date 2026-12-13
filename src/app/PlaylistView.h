@@ -9,6 +9,7 @@
 class PlaylistView : public QWidget {
 public:
     PlaylistView(AppCore* core, Thumbnailer* thumbs, QWidget* parent = nullptr);
+    void hideTitle();  // in a window that has its own header
 
 protected:
     void dragEnterEvent(QDragEnterEvent* e) override;
@@ -21,6 +22,7 @@ private:
     void updateAll();
 
     class QCheckBox* all_;
+    class QLabel* title_;
 
     AppCore* core_;
     Thumbnailer* thumbs_;

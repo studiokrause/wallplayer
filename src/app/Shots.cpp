@@ -31,7 +31,10 @@ void takeShots(const QString& dir, Ui& ui, AppCore& core, VideoWindow& video) {
     QObject::connect(core.renderer(), &RenderThread::grabbed, qApp, [dir, name, &ui, &video](const QImage& frame) {
         QImage image = frame.convertToFormat(QImage::Format_RGB32);
         QPainter p(&image);
-        for (QWidget* w : ui.visibleWindows()) p.drawPixmap(w->geometry().topLeft() - video.geometry().topLeft(), w->grab());
+        for (QWidget* w : ui.visibleWindows()) {
+            p.setOpacity(w->windowOpacity());
+            p.drawPixmap(w->geometry().topLeft() - video.geometry().topLeft(), w->grab());
+        }
         p.end();
         image.save(dir + '/' + *name + ".png");
     });

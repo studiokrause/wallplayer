@@ -29,6 +29,9 @@ added to the playlist and the first of them plays; a playlist chosen on its own 
 **Tab** (or a double click on the picture) shows and hides the control bar. **Esc** closes an open panel;
 it never leaves full screen.
 
+The playlist and the picture settings are see-through windows: drag them by their header, the place is
+remembered. The bar fades while the mouse is not on it.
+
 ## Two screens
 
 When an extended desktop is found, the program asks whether to move the picture to the other screen.

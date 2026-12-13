@@ -1,5 +1,6 @@
 #pragma once
 #include <QHash>
+#include <QPoint>
 #include <QString>
 #include <QStringList>
 
@@ -29,6 +30,7 @@ struct Settings {
     QString outputScreen;              // screen name, empty = primary
     QHash<QString, Picture> pictures;  // by screen name
     QHash<QString, Trim> trims;        // In and Out points by file path
+    QHash<QString, QPoint> windows;    // overlay windows dragged elsewhere, from the screen's corner
 
     static QString profileDir();  // WALLPLAYER_PROFILE or %APPDATA%\WallPlayer
     static QString ownPlaylist();      // where the current list is saved

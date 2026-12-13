@@ -45,6 +45,7 @@ QSlider { background:transparent; }
 QListWidget { background:#1a1a1a; border:0; outline:0; }
 QListWidget::item { border-bottom:1px solid #262626; }
 QListWidget::item:selected { background:#4a4a4a; }
+QLabel#grip { background:#333; color:#f0f0f0; font-weight:700; padding:5px 10px; border-bottom:1px solid #151515; }
 QSpinBox { background:#1a1a1a; border:1px solid #3a3a3a; border-radius:2px; padding:0 4px; min-height:18px; }
 QSpinBox:focus { border-color:#e8842a; }
 QComboBox { background:#1a1a1a; border:1px solid #3a3a3a; border-radius:2px; padding:0 8px; min-height:22px; }

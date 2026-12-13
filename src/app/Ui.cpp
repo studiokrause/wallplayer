@@ -2,6 +2,8 @@
 
 #include <QAbstractSpinBox>
 #include <QApplication>
+#include <QCursor>
+#include <QMouseEvent>
 #include <QDesktopServices>
 #include <QUrl>
 #include <QHBoxLayout>
@@ -24,6 +26,41 @@
 #include "core/Lang.h"
 #include "render/RenderThread.h"
 
+namespace {
+constexpr double panelOpacity = 0.8;    // settings windows: 20% see-through
+constexpr double idleBarOpacity = 0.7;  // the bar without the mouse: 30% see-through
+
+// The title strip of an overlay window: dragging it moves the window.
+class Header : public QLabel {
+public:
+    Header(const QString& title, std::function<void(QPoint)> dropped)
+        : QLabel(QStringLiteral("⠿   ") + title), dropped_(std::move(dropped)) {
+        setObjectName("grip");
+        setAttribute(Qt::WA_StyledBackground);
+        setCursor(Qt::SizeAllCursor);
+    }
+
+protected:
+    void mousePressEvent(QMouseEvent* e) override {
+        if (e->button() == Qt::LeftButton) from_ = e->globalPosition().toPoint() - window()->pos();
+    }
+    void mouseMoveEvent(QMouseEvent* e) override {
+        if (!(e->buttons() & Qt::LeftButton)) return;
+        QPoint to = e->globalPosition().toPoint() - from_;
+        // The header must stay within reach on the monitor.
+        const QRect s = window()->screen()->geometry();
+        to.setX(std::clamp(to.x(), s.left() - window()->width() + 80, s.right() - 80));
+        to.setY(std::clamp(to.y(), s.top(), s.bottom() - height()));
+        window()->move(to);
+    }
+    void mouseReleaseEvent(QMouseEvent*) override { dropped_(window()->pos()); }
+
+private:
+    std::function<void(QPoint)> dropped_;
+    QPoint from_;
+};
+}  // namespace
+
 Ui::Ui(VideoWindow* video, QObject* parent) : QObject(parent), video_(video) {}
 
 Ui::~Ui() {
@@ -32,10 +69,19 @@ Ui::~Ui() {
 }
 
 // A frameless window that lies on the video without resizing it.
-QWidget* Ui::overlay(QWidget* content) {
+QWidget* Ui::overlay(QWidget* content, const QString& title, const QString& key) {
     auto* window = new QWidget(nullptr, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
     auto* layout = new QVBoxLayout(window);
     layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    if (!title.isEmpty()) {
+        layout->addWidget(new Header(title, [this, key](QPoint at) {
+            if (key.isEmpty() || !output_) return;
+            core_->settings().windows.insert(key, at - output_->geometry().topLeft());
+            core_->saveLater();
+        }));
+        window->setWindowOpacity(panelOpacity);
+    }
     layout->addWidget(content);
     window->setAttribute(Qt::WA_ShowWithoutActivating);
     if (offscreen_) window->setAttribute(Qt::WA_DontShowOnScreen);
@@ -47,9 +93,12 @@ void Ui::attach(AppCore* core, Thumbnailer* thumbs) {
     thumbs_ = thumbs;
     video_->attach(core);
     bar_ = overlay(new ControlBar(core_, true));
-    playlist_ = overlay(new PlaylistView(core_, thumbs_));
+    bar_->installEventFilter(this);
+    auto* list = new PlaylistView(core_, thumbs_);
+    list->hideTitle();  // the header of the window says it
+    playlist_ = overlay(list, T("Playlist"), "playlist");
     adjustPanel_ = new AdjustPanel(core_);
-    adjust_ = overlay(adjustPanel_);
+    adjust_ = overlay(adjustPanel_, T("Picture settings"), "picture");
     connect(core_, &AppCore::uiRequested, this, [this](Action a) { perform(a); });
     connect(core_, &AppCore::playlistChanged, this, [this] {
         if (core_->single()) playlist_->hide();
@@ -124,8 +173,25 @@ void Ui::place() {
     const int barHeight = bar_->sizeHint().height();
     bar_->setGeometry(s.left(), s.bottom() + 1 - barHeight, s.width(), barHeight);
     const int top = s.top() + 24, height = s.height() - barHeight - 48;
-    playlist_->setGeometry(s.right() + 1 - 400 - 24, top, 400, height);
-    adjust_->setGeometry(s.left() + 24, s.bottom() + 1 - barHeight - 24 - 390, 640, 390);
+    put(playlist_, "playlist", {s.right() + 1 - 400 - 24, top, 400, height});
+    put(adjust_, "picture", {s.left() + 24, s.bottom() + 1 - barHeight - 24 - 416, 640, 416});
+    shade();
+}
+
+void Ui::put(QWidget* window, const QString& key, QRect usual) {
+    const QRect s = output_->geometry();
+    const auto& moved = core_->settings().windows;
+    if (const auto it = moved.constFind(key); it != moved.constEnd()) {
+        usual.moveTo(s.topLeft() + *it);
+        // Saved on a larger monitor: keep the header reachable.
+        usual.moveLeft(std::clamp(usual.left(), s.left() - usual.width() + 80, s.right() - 80));
+        usual.moveTop(std::clamp(usual.top(), s.top(), s.bottom() - 40));
+    }
+    window->setGeometry(usual);
+}
+
+void Ui::shade() {
+    bar_->setWindowOpacity(bar_->frameGeometry().contains(QCursor::pos()) && !offscreen_ ? 1.0 : idleBarOpacity);
 }
 
 void Ui::showBar(bool on) {
@@ -232,6 +298,10 @@ bool Ui::key(QKeyEvent* e) {
 }
 
 bool Ui::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == bar_ && (event->type() == QEvent::Enter || event->type() == QEvent::Leave)) {
+        bar_->setWindowOpacity(event->type() == QEvent::Enter ? 1.0 : idleBarOpacity);
+        return false;
+    }
     if (event->type() != QEvent::KeyPress) return false;
     // Widgets and the video window only; dialogs keep their own keys.
     if (!watched->isWidgetType() && watched != video_) return false;
@@ -265,8 +335,6 @@ void Ui::askSecondScreen(QScreen* screen) {
     content->setAttribute(Qt::WA_StyledBackground);
     auto* column = new QVBoxLayout(content);
     column->setContentsMargins(24, 18, 24, 18);
-    auto* title = new QLabel(T("Second screen detected"));
-    title->setFont(Theme::font(17, QFont::Bold));
     const QSize size = screen->size() * screen->devicePixelRatio();
     auto* details = new QLabel(QStringLiteral("%1, %2 × %3, %4")
                                    .arg(screen->model().isEmpty() ? screen->name() : screen->model())
@@ -274,7 +342,6 @@ void Ui::askSecondScreen(QScreen* screen) {
                                    .arg(size.height())
                                    .arg(size.width() >= size.height() ? T("landscape") : T("portrait")));
     details->setObjectName("dim");
-    column->addWidget(title);
     column->addWidget(details);
     column->addSpacing(6);
     column->addWidget(new QLabel(T("Move the picture there?")));
@@ -297,7 +364,7 @@ void Ui::askSecondScreen(QScreen* screen) {
     add("Always", true, Settings::SecondScreen::Always);
     add("No", false, Settings::SecondScreen::Ask);
     delete prompt_;
-    prompt_ = overlay(content);
+    prompt_ = overlay(content, T("Second screen detected"));
     prompt_->adjustSize();
     // The question is asked while the picture is still on the primary screen.
     const QRect s = output_->geometry();

@@ -92,6 +92,11 @@ void Settings::load() {
         const Trim t{std::max(0.0, a.at(0).toDouble()), std::max(0.0, a.at(1).toDouble())};
         if (t.out == 0 || t.out > t.in) trims.insert(it.key(), t);
     }
+    const QJsonObject moved = o.value("windows").toObject();
+    for (auto it = moved.begin(); it != moved.end(); ++it) {
+        const QJsonArray a = it.value().toArray();
+        windows.insert(it.key(), QPoint(a.at(0).toInt(), a.at(1).toInt()));
+    }
     const QJsonObject screens = o.value("screens").toObject();
     for (auto it = screens.begin(); it != screens.end(); ++it) pictures.insert(it.key(), fromJson(it.value().toObject()));
 }
@@ -101,7 +106,10 @@ void Settings::save() const {
     for (auto it = pictures.begin(); it != pictures.end(); ++it) screens.insert(it.key(), toJson(it.value()));
     QJsonObject marks;
     for (auto it = trims.begin(); it != trims.end(); ++it) marks.insert(it.key(), QJsonArray{it->in, it->out});
+    QJsonObject moved;
+    for (auto it = windows.begin(); it != windows.end(); ++it) moved.insert(it.key(), QJsonArray{it->x(), it->y()});
     const QJsonObject o{
+        {"windows", moved},
         {"trims", marks},
         {"language", language},
         {"volume", volume},

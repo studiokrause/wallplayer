@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <QHash>
 #include <QPointer>
 #include <QScreen>
 #include <QWindow>
@@ -40,7 +41,10 @@ private:
     void perform(Action action);
     void place();
     void moveTo(int screen);  // the person picked a monitor
-    QWidget* overlay(QWidget* content);
+    // A frameless window on the video; with a title it gets a header to drag it by.
+    QWidget* overlay(QWidget* content, const QString& title = {}, const QString& key = {});
+    void put(QWidget* window, const QString& key, QRect usual);  // where the person left it, or usual
+    void shade();  // the bar fades while the mouse is elsewhere
 
     VideoWindow* video_;
     AppCore* core_ = nullptr;
