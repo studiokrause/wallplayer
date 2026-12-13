@@ -5,6 +5,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QScreen>
+#include <QSplitter>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -109,10 +110,21 @@ PanelWindow::PanelWindow(AppCore* core, Thumbnailer* thumbs, QWidget* parent) : 
     middle->addWidget(playlist);
     auto* right = new QVBoxLayout;
     middle->addLayout(right, 1);
-    right->addWidget(new PreviewView(core_), 1);
+    // The line between the preview and the controls is dragged: a lower panel scrolls, the preview grows.
+    split_ = new QSplitter(Qt::Vertical);
+    split_->setChildrenCollapsible(false);
+    split_->setHandleWidth(7);
+    split_->addWidget(new PreviewView(core_));
     adjust_ = new AdjustPanel(core_);
-    adjust_->setFixedHeight(432);
-    right->addWidget(adjust_);
+    adjust_->setMinimumHeight(130);
+    split_->addWidget(adjust_);
+    split_->setStretchFactor(0, 1);
+    split_->setStretchFactor(1, 0);
+    connect(split_, &QSplitter::splitterMoved, this, [this] {
+        core_->settings().controlsHeight = split_->sizes().value(1);
+        core_->saveLater();
+    });
+    right->addWidget(split_);
     column->addWidget(new ControlBar(core_, false));
 
     auto* timer = new QTimer(this);
@@ -120,6 +132,17 @@ PanelWindow::PanelWindow(AppCore* core, Thumbnailer* thumbs, QWidget* parent) : 
     timer->start(100);
     connect(core_, &AppCore::pictureChanged, this, [this] { update(); });
 }
+
+void PanelWindow::showEvent(QShowEvent* e) {
+    QWidget::showEvent(e);
+    // The window has its size only after it is shown.
+    QTimer::singleShot(0, this, [this] {
+        const int controls = core_->settings().controlsHeight;
+        split_->setSizes({std::max(0, split_->height() - controls), controls});
+    });
+}
+
+bool PanelWindow::geometryShown() const { return adjust_->currentIndex() == 1; }
 
 void PanelWindow::closeEvent(QCloseEvent* e) {
     e->ignore();  // the program closes, or the person changes their mind

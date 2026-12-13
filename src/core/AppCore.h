@@ -40,6 +40,13 @@ public:
     static bool isPlaylist(const QString& path);
     void loadList(const QString& file);          // replaces the playlist
     void saveList(const QString& file);
+    // Where the file windows start: the chosen folder, or the one used last.
+    QString fileFolder() const { return settings_.defaultFolder.isEmpty() ? settings_.lastFolder : settings_.defaultFolder; }
+
+    // An In or Out mark held with the mouse: the picture stands still and follows it.
+    void holdMark();
+    void moveMark(double seconds);
+    void dropMark(bool out, double seconds);
 
     // Picture of the current output screen
     void setScreenName(const QString& name);
@@ -62,6 +69,7 @@ public:
     void setVolume(int percent);
     void setLanguage(const QString& code);
     void setPictureSeconds(int seconds);
+    void setCrosshair(bool on);  // the guides
     void setCrosshairWidth(int pixels);
     void setCrosshairColor(bool picture, const QColor& color);  // picture: of the picture corners
     void saveLater();
@@ -77,6 +85,7 @@ signals:
 private:
     void applyView();
     void mark(Action action);  // In and Out of the playing file
+    void storeTrim(const QString& file, Trim trim);
     void select(int corner);   // the crosshair jumps there
     void setDragging(bool on);
     int nearest(QPointF fraction) const;
@@ -86,6 +95,9 @@ private:
     Settings settings_;
     QStringList files_;
     QString stopped_;  // the file Stop was pressed on
+    QString heldFile_;  // whose mark is held, empty = none
+    double heldAt_ = 0;  // where it was playing before
+    bool heldPaused_ = false;
     QSize simulated_;
     Picture picture_;
     QString screenName_;

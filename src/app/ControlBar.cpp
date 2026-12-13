@@ -66,6 +66,10 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent)
     sound->addWidget(loudness);
     connect(loudness, &QPushButton::clicked, this, [this] { core_->setVolume(Settings{}.volume); });
     connect(seek_, &SeekBar::seek, this, [this](double s) { core_->engine()->seekTo(s); });
+    connect(seek_, &SeekBar::markHeld, this, [this] { core_->holdMark(); });
+    connect(seek_, &SeekBar::markMoved, this, [this](double s) { core_->moveMark(s); });
+    connect(seek_, &SeekBar::markDropped, this, [this](bool out, double s) { core_->dropMark(out, s); });
+    seek_->setToolTip(T("Click or drag to move; the In and Out marks can be dragged too"));
     connect(volume_, &QSlider::valueChanged, this, [this](int v) { core_->setVolume(v); });
 
     // Groups of buttons, spread over the whole width; a narrow (portrait) screen gets more rows.

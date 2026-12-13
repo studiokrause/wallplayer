@@ -2,7 +2,16 @@
 
 ## 1.2 - not released yet
 
-- The colours of both kinds of crosshair can be chosen in the settings.
+- The colours of both kinds of guides (called crosshairs before) can be chosen in the settings.
+- "Show guides" in the settings, the same switch as "Guides" in the geometry panel.
+- The In and Out marks on the position bar can be dragged; the picture stands still and follows the mouse.
+  A mark pulled to its end of the bar is removed.
+- Two screens: the line between the preview and the colour and geometry controls can be dragged; lower
+  controls scroll and leave more room for the preview.
+- The settings show which folder the file windows start in; the folder used last is remembered.
+- Fixed: after moving the picture to another monitor, or after Esc on the panel, the geometry tab stayed
+  open without guides and corners.
+- Fixed: after changing monitors the control panel could keep a smaller size with an empty area.
 
 ## 1.1 - 2026-12-13
 

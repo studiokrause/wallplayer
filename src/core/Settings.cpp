@@ -87,6 +87,8 @@ void Settings::load() {
     const QJsonObject o = QJsonDocument::fromJson(file.readAll()).object();
     language = o.value("language").toString(language);
     defaultFolder = o.value("defaultFolder").toString();
+    lastFolder = o.value("lastFolder").toString();
+    controlsHeight = std::clamp(o.value("controlsHeight").toInt(controlsHeight), 130, 2000);
     seeThroughBar = o.value("seeThroughBar").toBool(seeThroughBar);
     seeThroughWindows = o.value("seeThroughWindows").toBool(seeThroughWindows);
     askOnClose = o.value("askOnClose").toBool(askOnClose);
@@ -136,6 +138,8 @@ void Settings::save() const {
         {"trims", marks},
         {"language", language},
         {"defaultFolder", defaultFolder},
+        {"lastFolder", lastFolder},
+        {"controlsHeight", controlsHeight},
         {"seeThroughBar", seeThroughBar},
         {"seeThroughWindows", seeThroughWindows},
         {"askOnClose", askOnClose},

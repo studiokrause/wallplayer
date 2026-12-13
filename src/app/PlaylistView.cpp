@@ -175,20 +175,20 @@ PlaylistView::PlaylistView(AppCore* core, Thumbnailer* thumbs, QWidget* parent)
         grid->addWidget(b, row, col, 1, columns);
         connect(b, &QPushButton::clicked, this, action);
     };
-    button("Add files", 0, 0, [this] { core_->addPaths(Dialogs::mediaFiles(this, core_->settings().defaultFolder)); });
+    button("Add files", 0, 0, [this] { core_->addPaths(Dialogs::mediaFiles(this, core_->fileFolder())); });
     button("Add folder", 0, 1, [this] {
-        const QString dir = QFileDialog::getExistingDirectory(this, {}, core_->settings().defaultFolder);
+        const QString dir = QFileDialog::getExistingDirectory(this, {}, core_->fileFolder());
         if (!dir.isEmpty()) core_->addPaths({dir});
     }, 1, "Adds everything in a folder, subfolders too");
     button("Remove from list", 1, 0, [this] { removeSelected(); }, 1,
            "Removes the ticked or highlighted files from the list, not from the disk");
     button("Clear list", 1, 1, [this] { core_->setFiles({}); }, 1, "Empties the list; the files stay on the disk");
     button("Save list", 2, 0, [this] {
-        const QString file = Dialogs::savePlaylist(this, core_->settings().defaultFolder);
+        const QString file = Dialogs::savePlaylist(this, core_->fileFolder());
         if (!file.isEmpty()) core_->saveList(file);
     });
     button("Load list", 2, 1, [this] {
-        const QString file = Dialogs::openPlaylist(this, core_->settings().defaultFolder);
+        const QString file = Dialogs::openPlaylist(this, core_->fileFolder());
         if (!file.isEmpty()) core_->loadList(file);
     }, 1, "Replaces the current list");
 

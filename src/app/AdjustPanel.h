@@ -14,10 +14,14 @@ public:
     void showColour() { setCurrentIndex(0); }
     void showGeometry() { setCurrentIndex(1); }
 
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
     void slider(QGridLayout* grid, int row, int column, const char* name, double low, double high,
                 std::function<double(const Picture&)> get, std::function<void(Picture&, double)> set,
                 const char* hint = nullptr);
+    QWidget* scrolled(QWidget* page);
     QWidget* colourTab();
     QWidget* cornerFields();
     QWidget* geometryTab();

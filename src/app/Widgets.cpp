@@ -226,13 +226,18 @@ void ControlButton::paintEvent(QPaintEvent*) {
     p.drawText(key, Qt::AlignCenter, shortcut_);
 }
 
-SeekBar::SeekBar(QWidget* parent) : QWidget(parent) { setFixedHeight(26); }
+SeekBar::SeekBar(QWidget* parent) : QWidget(parent) {
+    setFixedHeight(26);
+    setMouseTracking(true);
+}
 
 void SeekBar::set(double position, double duration, double in, double out) {
     position_ = position;
     duration_ = duration;
-    in_ = in;
-    out_ = out;
+    if (held_ == Mark::None) {  // a mark in the hand is where the mouse is
+        in_ = in;
+        out_ = out;
+    }
     update();
 }
 
@@ -271,7 +276,53 @@ void SeekBar::paintEvent(QPaintEvent*) {
 }
 
 void SeekBar::pick(QMouseEvent* e) {
-    if (duration_ <= 0) return;
+    if (duration_ > 0) emit seek(secondsAt(e->position().x()));
+}
+
+double SeekBar::secondsAt(double x) const {
     const QRect t = track();
-    emit seek(duration_ * std::clamp((e->position().x() - t.left()) / t.width(), 0.0, 1.0));
+    return duration_ * std::clamp((x - t.left()) / t.width(), 0.0, 1.0);
+}
+
+SeekBar::Mark SeekBar::markAt(double x) const {
+    if (duration_ <= 0) return Mark::None;
+    const QRect t = track();
+    const auto away = [&](double seconds) {
+        return seconds > 0 ? std::abs(x - (t.left() + t.width() * std::min(seconds / duration_, 1.0))) : 1e9;
+    };
+    const double in = away(in_), out = away(out_);
+    if (std::min(in, out) > 8) return Mark::None;
+    return in <= out ? Mark::In : Mark::Out;
+}
+
+void SeekBar::mousePressEvent(QMouseEvent* e) {
+    held_ = e->button() == Qt::LeftButton ? markAt(e->position().x()) : Mark::None;
+    if (held_ == Mark::None)
+        pick(e);
+    else
+        emit markHeld();
+}
+
+void SeekBar::mouseMoveEvent(QMouseEvent* e) {
+    if (held_ != Mark::None) {
+        double at = secondsAt(e->position().x());
+        // The two marks do not pass each other.
+        if (held_ == Mark::In)
+            at = in_ = std::min(at, (out_ > 0 ? out_ : duration_) - 0.2);
+        else
+            at = out_ = std::max(at, in_ + 0.2);
+        emit markMoved(at);
+        update();
+    } else if (e->buttons() & Qt::LeftButton) {
+        pick(e);
+    } else {
+        setCursor(markAt(e->position().x()) == Mark::None ? Qt::ArrowCursor : Qt::SizeHorCursor);
+    }
+}
+
+void SeekBar::mouseReleaseEvent(QMouseEvent*) {
+    if (held_ == Mark::None) return;
+    const bool out = held_ == Mark::Out;
+    held_ = Mark::None;
+    emit markDropped(out, out ? out_ : in_);
 }

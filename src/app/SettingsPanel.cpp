@@ -78,9 +78,16 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
     line->setSuffix(QStringLiteral(" px"));
     line->setValue(core_->settings().crosshairWidth);
     line->setFocusPolicy(Qt::ClickFocus);
-    grid->addWidget(new QLabel(T("Crosshair line width")), 3, 0);
+    grid->addWidget(new QLabel(T("Guide line width")), 3, 0);
     grid->addWidget(line, 3, 1);
     connect(line, &QSpinBox::valueChanged, this, [this](int v) { core_->setCrosshairWidth(v); });
+
+    auto* guides = new QCheckBox(T("Show guides"));
+    guides->setFocusPolicy(Qt::NoFocus);
+    guides->setChecked(core_->settings().crosshair);
+    grid->addWidget(guides, 4, 0, 1, 2);
+    connect(guides, &QCheckBox::clicked, this, [this](bool on) { core_->setCrosshair(on); });
+    connect(core_, &AppCore::pictureChanged, guides, [this, guides] { guides->setChecked(core_->settings().crosshair); });
 
     // Ready colours, one click each, and any other one behind the last button.
     const auto colours = [this, grid](const char* name, bool picture, int row) {
@@ -129,29 +136,34 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
         grid->addWidget(new QLabel(T(name)), row, 0);
         grid->addLayout(line, row, 1);
     };
-    colours("Colour of the dragged corner", false, 4);
-    colours("Colour of the picture corners", true, 5);
+    colours("Colour of the dragged corner", false, 5);
+    colours("Colour of the picture corners", true, 6);
 
     auto* folder = new QLabel;
     folder->setObjectName("dim");
     folder->setMinimumWidth(10);
     const auto showFolder = [this, folder] {
-        const QString dir = core_->settings().defaultFolder;
-        const QString text = dir.isEmpty() ? T("The one used last") : QDir::toNativeSeparators(dir);
-        folder->setText(folder->fontMetrics().elidedText(text, Qt::ElideMiddle, 210));
-        folder->setToolTip(dir.isEmpty() ? QString() : QDir::toNativeSeparators(dir));
+        const QString chosen = QDir::toNativeSeparators(core_->settings().defaultFolder);
+        const QString last = QDir::toNativeSeparators(core_->settings().lastFolder);
+        QString text = chosen;
+        if (chosen.isEmpty())
+            text = T("The one used last") + (last.isEmpty() ? QString() : " (" + last + ")");
+        folder->setText(folder->fontMetrics().elidedText(text, Qt::ElideMiddle, 300));
+        folder->setToolTip(chosen.isEmpty() ? last : chosen);
     };
+    connect(core_, &AppCore::playlistChanged, folder, showFolder);
     showFolder();
     auto* browse = button(T("Browse…"));
     auto* clear = button(T("Clear"));
     auto* pick = new QHBoxLayout;
+    folder->setMinimumWidth(300);
     pick->addWidget(folder, 1);
     pick->addWidget(browse);
     pick->addWidget(clear);
-    grid->addWidget(new QLabel(T("Folder for file windows")), 6, 0);
-    grid->addLayout(pick, 6, 1);
+    grid->addWidget(new QLabel(T("Default folder for media files")), 7, 0);
+    grid->addLayout(pick, 7, 1);
     connect(browse, &QPushButton::clicked, this, [this, showFolder] {
-        const QString dir = QFileDialog::getExistingDirectory(this, {}, core_->settings().defaultFolder);
+        const QString dir = QFileDialog::getExistingDirectory(this, {}, core_->fileFolder());
         if (dir.isEmpty()) return;
         core_->settings().defaultFolder = dir;
         core_->saveLater();
@@ -177,7 +189,7 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
     option("See-through control bar", &Settings::seeThroughBar, true);
     option("See-through windows", &Settings::seeThroughWindows, true);
     option("Ask before closing", &Settings::askOnClose, false);
-    option("At start, ask to be the default player", &Settings::checkDefault, false);
+    option("At start, check whether WallPlayer is the default app for playing video files", &Settings::checkDefault, false);
 
     // The types WallPlayer is offered for.
     auto* types = new QGroupBox(T("File types"));

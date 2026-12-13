@@ -34,9 +34,11 @@ public:
     PanelWindow(AppCore* core, Thumbnailer* thumbs, QWidget* parent = nullptr);
     void setOutput(QScreen* screen);
     void showAdjust(bool geometry);
+    bool geometryShown() const;  // the geometry tab is open
 
 protected:
     void closeEvent(QCloseEvent* e) override;
+    void showEvent(QShowEvent* e) override;
 
 private:
     QLabel* cell(class QHBoxLayout* row, const char* caption, const char* style);
@@ -44,5 +46,6 @@ private:
 
     AppCore* core_;
     class AdjustPanel* adjust_;
+    class QSplitter* split_;
     QLabel *position_, *remaining_, *name_, *screen_;
 };

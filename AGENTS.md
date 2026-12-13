@@ -32,6 +32,7 @@ Direct3D 11 into textures, one HLSL shader for geometry and colour.
 
 - The OpenGL render API of mpv is far too slow on Intel graphics; keep Direct3D 11.
 - The HLSL shader is compiled when the program starts: a build succeeds with a broken one. Run it.
+- Never set the geometry of a maximized window (the control panel): it stays "maximized" with a gap.
 - A file already open in the standby player is rewound, not reopened.
 - Setting an Out point at the playing position must not reach mpv's `end` at once.
 - A screen other than the primary one switches the interface to two-screen mode.

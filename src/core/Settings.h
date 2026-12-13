@@ -24,6 +24,8 @@ struct Settings {
     enum class SecondScreen { Ask, Always, Never };
 
     QString language = "en";
+    QString lastFolder;     // where media came from the last time
+    int controlsHeight = 432;  // colour and geometry controls on the two-screen panel
     QString defaultFolder;  // for the file windows, empty = where the last one was
     bool seeThroughBar = true, seeThroughWindows = true;
     bool askOnClose = false;

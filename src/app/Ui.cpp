@@ -125,6 +125,7 @@ void Ui::attach(AppCore* core, Thumbnailer* thumbs) {
     connect(qApp, &QGuiApplication::screenRemoved, this, [this](QScreen* gone) {
         if (gone != output_ && output_) return;
         QTimer::singleShot(0, this, [this] {
+            core_->setKeystone(false);
             setOutput(QGuiApplication::primaryScreen());
             showBar(true);
         });
@@ -161,10 +162,16 @@ void Ui::moveTo(int number) {
     core_->saveLater();
     if (prompt_) prompt_->hide();
     if (screen == output_) return;
+    const bool geometry = core_->keystone();
     core_->setKeystone(false);  // the corners belong to the monitor that is being left
     setOutput(screen);
     // Without the panel the buttons live in the bar over the picture.
     if (!dual()) showBar(true);
+    // Corner editing that was open goes on, now on the new monitor.
+    if (dual())
+        panel_->showAdjust(geometry || panel_->geometryShown());
+    else if (geometry)
+        showAdjust(true, true);
 }
 
 void Ui::forcePanel() {
@@ -176,7 +183,9 @@ void Ui::forcePanel() {
     core_->renderer()->setPreview(true);
     if (offscreen_) {
         panel_->show();
-    } else {
+    } else if (!panel_->isVisible() || panel_->screen() == output_) {
+        // Never give a maximized window another size: it would stay "maximized" with a gap around it.
+        panel_->setWindowState(Qt::WindowNoState);
         panel_->setGeometry(QGuiApplication::primaryScreen()->availableGeometry().adjusted(40, 60, -40, -40));
         panel_->showMaximized();
     }
@@ -371,7 +380,7 @@ void Ui::perform(Action action) {
     case Action::OpenFiles:
         if (!dual() && !bar_->isVisible()) showBar(true);
         core_->openChosen(Dialogs::mediaFiles(dual() ? static_cast<QWidget*>(panel_) : bar_,
-                                             core_->settings().defaultFolder));
+                                             core_->fileFolder()));
         break;
     case Action::AppSettings:
         if (!dual() && !bar_->isVisible()) showBar(true);
@@ -385,7 +394,7 @@ void Ui::perform(Action action) {
 bool Ui::key(QKeyEvent* e) {
     if (e->key() == Qt::Key_Escape) {  // closes panels, then the bar; never leaves full screen
         if (settings_->isVisible()) showSettings(false);
-        else if (dual()) core_->setKeystone(false);
+        else if (dual()) panel_->showAdjust(false);
         else if (adjust_->isVisible()) showAdjust(false, false);
         else if (playlist_->isVisible()) showPlaylist(false);
         else if (bar_->isVisible()) showBar(false);

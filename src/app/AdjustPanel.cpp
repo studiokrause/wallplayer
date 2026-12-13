@@ -6,6 +6,9 @@
 #include <QGroupBox>
 #include <QLabel>
 #include <QPushButton>
+#include <QCoreApplication>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSpinBox>
 #include <cmath>
 
@@ -14,14 +17,42 @@
 
 AdjustPanel::AdjustPanel(AppCore* core, QWidget* parent) : QTabWidget(parent), core_(core) {
     setFocusPolicy(Qt::NoFocus);
-    addTab(colourTab(), T("Colour") + "  (C)");
-    addTab(geometryTab(), T("Geometry") + "  (G)");
-    // The crosshair and corner editing belong to the geometry tab.
+    addTab(scrolled(colourTab()), T("Colour") + "  (C)");
+    addTab(scrolled(geometryTab()), T("Geometry") + "  (G)");
+    // The guides and corner editing belong to the geometry tab.
     connect(this, &QTabWidget::currentChanged, this, [this](int tab) {
         if (isVisible()) core_->setKeystone(tab == 1);
     });
+    // A click on the tab that is already open: after Esc there is no other way back.
+    connect(this, &QTabWidget::tabBarClicked, this, [this](int tab) {
+        if (tab == 1 && currentIndex() == 1 && isVisible()) core_->setKeystone(true);
+    });
     connect(core_, &AppCore::pictureChanged, this, [this] { refresh(); });
     refresh();
+}
+
+QWidget* AdjustPanel::scrolled(QWidget* page) {
+    auto* area = new QScrollArea;
+    area->setFrameShape(QFrame::NoFrame);
+    area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    area->setWidgetResizable(true);
+    area->setWidget(page);
+    area->setMinimumWidth(page->minimumSizeHint().width() + 12);
+    // While the page can be scrolled, the wheel scrolls it and does not turn the value under the mouse.
+    for (QWidget* w : page->findChildren<QWidget*>())
+        if (qobject_cast<QAbstractSlider*>(w) || qobject_cast<QAbstractSpinBox*>(w) || qobject_cast<QComboBox*>(w))
+            w->installEventFilter(this);
+    return area;
+}
+
+bool AdjustPanel::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::Wheel)
+        for (QObject* o = watched->parent(); o; o = o->parent())
+            if (auto* area = qobject_cast<QScrollArea*>(o); area && area->verticalScrollBar()->isVisible()) {
+                QCoreApplication::sendEvent(area->verticalScrollBar(), event);
+                return true;
+            }
+    return QTabWidget::eventFilter(watched, event);
 }
 
 void AdjustPanel::slider(QGridLayout* grid, int row, int column, const char* name, double low, double high,
@@ -174,15 +205,11 @@ QWidget* AdjustPanel::geometryTab() {
         core_->setPicture(p);
     });
 
-    auto* cross = new QCheckBox(T("Crosshair"));
+    auto* cross = new QCheckBox(T("Guides"));
     cross->setFocusPolicy(Qt::NoFocus);
-    cross->setToolTip(T("Lines on the output through the corner being moved and the corners of the picture"));
+    cross->setToolTip(T("Guides on the output through the corner being moved and the corners of the picture"));
     grid->addWidget(cross, 5, 0, 1, 3);
-    connect(cross, &QCheckBox::clicked, this, [this](bool on) {
-        core_->settings().crosshair = on;
-        core_->saveLater();
-        core_->setKeystone(core_->keystone());
-    });
+    connect(cross, &QCheckBox::clicked, this, [this](bool on) { core_->setCrosshair(on); });
     button("Reset corners", 5, 3, [](Picture& p) { p.geometry.corners = geom::Geometry().corners; });
     auto* note = new QLabel(T("Drag anywhere: the nearest corner moves. Arrows: 1 px, with Shift 10 px."));
     note->setObjectName("dim");
@@ -204,7 +231,7 @@ QWidget* AdjustPanel::geometryTab() {
 // Where each corner of the picture stands, in pixels of the output; placed as on the screen.
 QWidget* AdjustPanel::cornerFields() {
     auto* box = new QGroupBox(T("Corner pin"));
-    const QString grab = T("The crosshair takes the corner nearest to the mouse.\nDrag anywhere to move it; the arrow keys move it by 1 px.");
+    const QString grab = T("The guides take the corner nearest to the mouse.\nDrag anywhere to move it; the arrow keys move it by 1 px.");
     box->setToolTip(grab);
     auto* grid = new QGridLayout(box);
     grid->setContentsMargins(10, 4, 10, 6);

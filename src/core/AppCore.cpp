@@ -8,6 +8,7 @@
 #include <QScreen>
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "core/FileTypes.h"
 
@@ -94,6 +95,10 @@ void AppCore::mark(Action action) {
     } else {
         trim = {};
     }
+    storeTrim(file, trim);
+}
+
+void AppCore::storeTrim(const QString& file, Trim trim) {
     if (trim.in > 0 || trim.out > 0)
         settings_.trims.insert(file, trim);
     else
@@ -102,6 +107,40 @@ void AppCore::mark(Action action) {
     saveList(Settings::ownPlaylist());
     saveLater();
     emit changed();
+}
+
+void AppCore::holdMark() {
+    const QString file = engine_->file();
+    if (file.isEmpty() || isPicture(file)) return;
+    heldFile_ = file;
+    heldAt_ = engine_->current()->position();
+    heldPaused_ = engine_->paused();
+    engine_->setPaused(true);
+    engine_->current()->setRange(0, 0);  // the old marks must not stop the search
+}
+
+void AppCore::moveMark(double seconds) {
+    MpvPlayer* p = engine_->current();
+    // Not onto the very end: that would finish the file.
+    if (!heldFile_.isEmpty()) p->seekTo(std::clamp(seconds, 0.0, std::max(0.0, p->duration() - 0.2)));
+}
+
+void AppCore::dropMark(bool out, double seconds) {
+    const QString file = std::exchange(heldFile_, {});
+    if (file.isEmpty() || engine_->file() != file) return;
+    MpvPlayer* p = engine_->current();
+    const double length = p->duration();
+    Trim trim = settings_.trims.value(file);
+    // A mark pulled to its end of the bar is removed.
+    if (out)
+        trim.out = seconds > length - 0.25 ? 0 : std::max(seconds, trim.in + 0.2);
+    else
+        trim.in = seconds < 0.25 ? 0 : std::min(seconds, (trim.out > 0 ? trim.out : length) - 0.2);
+    const double last = std::max(trim.in, (trim.out > 0 ? trim.out : length) - 0.2);
+    p->seekTo(std::clamp(heldAt_, trim.in, last));
+    storeTrim(file, trim);
+    p->setRange(trim.in, trim.out);
+    engine_->setPaused(heldPaused_);
 }
 
 void AppCore::loadList(const QString& file) {
@@ -155,6 +194,13 @@ void AppCore::setPictureSeconds(int seconds) {
     saveLater();
 }
 
+void AppCore::setCrosshair(bool on) {
+    settings_.crosshair = on;
+    applyView();
+    saveLater();
+    emit pictureChanged();  // every checkbox of this setting follows
+}
+
 void AppCore::setCrosshairWidth(int pixels) {
     settings_.crosshairWidth = pixels;
     applyView();
@@ -194,6 +240,8 @@ void AppCore::open(const QStringList& paths) {
 void AppCore::openFile(const QString& file) {
     const QStringList list{QDir::cleanPath(QFileInfo(file).absoluteFilePath())};
     engine_->play(list, 0);  // first, so that the file is loaded only once
+    settings_.lastFolder = QFileInfo(list.first()).absolutePath();
+    saveLater();
     setFiles(list);
 }
 
@@ -221,6 +269,9 @@ void AppCore::addPaths(const QStringList& paths) {
         }
     }
     if (added.isEmpty()) return;
+    const QFileInfo from(paths.first());
+    settings_.lastFolder = from.isDir() ? from.absoluteFilePath() : from.absolutePath();
+    saveLater();
     engine_->setTrims(settings_.trims);
     const bool wasEmpty = files_.isEmpty();
     setFiles(files_ + added);
