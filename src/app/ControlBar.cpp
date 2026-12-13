@@ -130,7 +130,7 @@ void ControlBar::refresh() {
         case Action::Loop:
             icon = Icon::Loop;
             caption = s.loop == Engine::Loop::Off                     ? T("Loop off")
-                      : s.loop == Engine::Loop::One || core_->single() ? T("Loop: file")
+                      : s.loop == Engine::Loop::One ? T("Loop: file")
                                                                         : T("Loop: list");
             if (s.loop != Engine::Loop::Off) accent = Theme::orange;
             break;
@@ -172,9 +172,6 @@ void ControlBar::refresh() {
         }
         button->set(icon, caption, Shortcuts::label(action));
         button->setAccent(accent);
-        // A file opened on its own has no list to walk through.
-        button->setVisible(!(core_->single() && (action == Action::Playlist || action == Action::Previous ||
-                                                  action == Action::Next)));
     }
     const QSignalBlocker block(volume_);
     volume_->setValue(s.volume);

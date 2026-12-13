@@ -33,9 +33,8 @@ public:
     void playIndex(int index);
     void start();  // plays the list from the beginning, if there is one
     void open(const QStringList& paths);  // what the program was started with
-    void openFile(const QString& file);   // one file on its own, the playlist stays as saved
+    void openFile(const QString& file);   // one file: it becomes the playlist
     void openChosen(const QStringList& files);  // picked with the Open button: added and played
-    bool single() const { return !single_.isEmpty(); }
     static bool isMedia(const QString& path);
     static bool isPicture(const QString& path);  // a still image
     static bool isPlaylist(const QString& path);
@@ -80,7 +79,6 @@ private:
     RenderThread* renderer_;
     Settings settings_;
     QStringList files_;
-    QString single_;
     Picture picture_;
     QString screenName_;
     bool keystone_ = false, dragging_ = false;

@@ -106,8 +106,6 @@ PanelWindow::PanelWindow(AppCore* core, Thumbnailer* thumbs, QWidget* parent) : 
     auto* playlist = new PlaylistView(core_, thumbs);
     playlist->setFixedWidth(360);
     middle->addWidget(playlist);
-    connect(core_, &AppCore::playlistChanged, playlist, [this, playlist] { playlist->setVisible(!core_->single()); });
-    playlist->setVisible(!core_->single());
     auto* right = new QVBoxLayout;
     middle->addLayout(right, 1);
     right->addWidget(new PreviewView(core_), 1);

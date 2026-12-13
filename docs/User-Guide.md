@@ -8,9 +8,12 @@ Several files, a folder or a playlist given on the command line replace the play
 
 ## A single file
 
-A single video or picture (from Explorer or the command line) plays full screen at once, without any question
-and without the playlist; the saved playlist stays as it was. It goes to the second screen only if you chose
+A single video or picture (from Explorer or the command line) plays full screen at once, without any
+question. It becomes the playlist, so you can set up the geometry and then add more files. This replaces
+the previous playlist: keep a list you need with "Save list". It goes to the second screen only if you chose
 "Always" there. If the program is already running, it switches to that file.
+
+Started on its own, the program always opens the last playlist, also when it holds one file.
 
 ## Default video player
 
@@ -26,7 +29,7 @@ added to the playlist and the first of them plays; a playlist chosen on its own 
 
 ## One screen
 
-**Tab** (or a double click on the picture) shows and hides the control bar. **Esc** closes an open panel;
+**Tab** (or a double click on the picture) shows and hides the control bar. **Esc** closes an open window and, when only the bar is there, hides the bar;
 it never leaves full screen.
 
 The playlist and the picture settings are see-through windows: drag them by their header, the place is

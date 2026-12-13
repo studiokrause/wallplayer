@@ -100,12 +100,9 @@ void Ui::attach(AppCore* core, Thumbnailer* thumbs) {
     adjustPanel_ = new AdjustPanel(core_);
     adjust_ = overlay(adjustPanel_, T("Picture settings"), "picture");
     connect(core_, &AppCore::uiRequested, this, [this](Action a) { perform(a); });
-    connect(core_, &AppCore::playlistChanged, this, [this] {
-        if (core_->single()) playlist_->hide();
-    });
-    // A file that was opened on its own and cannot be played must not leave a black screen.
+    // The only file on the list cannot be played: that must not leave a black screen.
     connect(core_->engine(), &Engine::unplayable, this, [this] {
-        if (core_->single() && !dual()) showBar(true);
+        if (core_->files().size() == 1 && !dual()) showBar(true);
     });
     // The monitor with the picture was unplugged: back to the primary one, with the controls.
     connect(qApp, &QGuiApplication::screenRemoved, this, [this](QScreen* gone) {
@@ -227,7 +224,7 @@ void Ui::perform(Action action) {
         if (!dual()) showBar(!bar_->isVisible());
         break;
     case Action::Playlist:
-        if (dual() || core_->single()) break;  // always visible there; no list for a single file
+        if (dual()) break;  // always visible there
         if (!bar_->isVisible()) showBar(true);
         showPlaylist(!playlist_->isVisible());
         break;
@@ -271,10 +268,11 @@ void Ui::perform(Action action) {
 }
 
 bool Ui::key(QKeyEvent* e) {
-    if (e->key() == Qt::Key_Escape) {  // closes panels only, never leaves full screen
+    if (e->key() == Qt::Key_Escape) {  // closes panels, then the bar; never leaves full screen
         if (dual()) core_->setKeystone(false);
         else if (adjust_->isVisible()) showAdjust(false, false);
         else if (playlist_->isVisible()) showPlaylist(false);
+        else if (bar_->isVisible()) showBar(false);
         return true;
     }
     if (core_->keystone()) {

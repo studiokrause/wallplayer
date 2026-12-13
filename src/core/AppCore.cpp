@@ -59,10 +59,7 @@ void AppCore::command(Action action) {
     case Action::Previous: engine_->previous(); break;
     case Action::Next: engine_->next(); break;
     case Action::Loop:
-        if (single())  // one file: looping is either on or off
-            settings_.loop = settings_.loop == Engine::Loop::Off ? Engine::Loop::List : Engine::Loop::Off;
-        else
-            settings_.loop = static_cast<Engine::Loop>((static_cast<int>(settings_.loop) + 1) % 3);
+        settings_.loop = static_cast<Engine::Loop>((static_cast<int>(settings_.loop) + 1) % 3);
         engine_->setLoop(settings_.loop);
         saveLater();
         emit changed();
@@ -129,10 +126,6 @@ void AppCore::openChosen(const QStringList& files) {
         return;
     }
     if (files.size() == 1) {
-        if (single()) {
-            openFile(files.first());
-            return;
-        }
         // Already on the list: play it there instead of adding it again.
         const int at = files_.indexOf(QFileInfo(files.first()).absoluteFilePath());
         if (at >= 0) {
@@ -177,18 +170,12 @@ void AppCore::open(const QStringList& paths) {
 }
 
 void AppCore::openFile(const QString& file) {
-    single_ = QDir::cleanPath(QFileInfo(file).absoluteFilePath());
-    engine_->play({single_}, 0);
-    emit playlistChanged();
-    emit changed();
+    const QStringList list{QDir::cleanPath(QFileInfo(file).absoluteFilePath())};
+    engine_->play(list, 0);  // first, so that the file is loaded only once
+    setFiles(list);
 }
 
 void AppCore::addPaths(const QStringList& paths) {
-    // A file dropped onto a single file replaces it.
-    if (single() && paths.size() == 1 && isMedia(paths.first())) {
-        openFile(paths.first());
-        return;
-    }
     QCollator natural;
     natural.setNumericMode(true);
     natural.setCaseSensitivity(Qt::CaseInsensitive);
@@ -213,13 +200,12 @@ void AppCore::addPaths(const QStringList& paths) {
     }
     if (added.isEmpty()) return;
     engine_->setTrims(settings_.trims);
-    const bool wasEmpty = files_.isEmpty() && !single();
+    const bool wasEmpty = files_.isEmpty();
     setFiles(files_ + added);
     if (wasEmpty) start();
 }
 
 void AppCore::setFiles(const QStringList& files, bool save) {
-    single_.clear();
     files_ = files;
     if (save) saveList(Settings::ownPlaylist());
     engine_->setFiles(files_);
@@ -228,7 +214,7 @@ void AppCore::setFiles(const QStringList& files, bool save) {
 }
 
 void AppCore::playIndex(int index) { engine_->play(files_, index); }
-void AppCore::start() { engine_->play(single() ? QStringList{single_} : files_, 0); }
+void AppCore::start() { engine_->play(files_, 0); }
 
 void AppCore::setScreenName(const QString& name) {
     if (!screenName_.isEmpty()) settings_.pictures.insert(screenName_, picture_);
