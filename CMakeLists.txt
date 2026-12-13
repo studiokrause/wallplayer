@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(WallPlayer VERSION 0.1.0 LANGUAGES CXX)
+project(WallPlayer VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -14,9 +14,12 @@ set_target_properties(mpv PROPERTIES
     IMPORTED_LOCATION "${MPV_DIR}/libmpv-2.dll"
     INTERFACE_INCLUDE_DIRECTORIES "${MPV_DIR}/include")
 
+configure_file(res/version.rc.in "${CMAKE_BINARY_DIR}/version.rc" @ONLY)
+
 add_executable(WallPlayer
     res/app.manifest
     res/app.rc
+    "${CMAKE_BINARY_DIR}/version.rc"
     src/app/AdjustPanel.cpp
     src/app/ControlBar.cpp
     src/app/PanelWindow.cpp

@@ -5,7 +5,10 @@
 A video player for projectors on Windows. It starts full screen, loops, and shows nothing but the picture.
 **Tab** brings the controls out and hides them again.
 
-> **Status:** in development. There is no release yet; build it from source.
+## Download
+
+Take `WallPlayer-<version>-win64.zip` from the [latest release](https://github.com/studiokrause/wallplayer/releases/latest),
+unpack it anywhere and run `WallPlayer\WallPlayer.exe`. Windows 10 or 11, 64-bit. There is no installer yet.
 
 ## Features
 
@@ -45,7 +48,8 @@ The full list is in the [User Guide](docs/User-Guide.md).
 | Space | pause |
 | I / O / X | set In, set Out, clear both |
 | P, C, G | playlist, colour, geometry |
-| Ctrl+Q | quit |
+| Esc | close the open window, then the bar |
+| Alt+F4 / Ctrl+Q | quit |
 
 ## Build
 

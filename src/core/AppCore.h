@@ -53,7 +53,7 @@ public:
     int selectedCorner() const { return corner_; }
     void pointerMoved(QPointF fraction);
     void pointerPressed(QPointF fraction);  // drags the nearest corner
-    void pointerReleased() { dragging_ = false; }
+    void pointerReleased() { setDragging(false); }
     void nudgeCorner(int dx, int dy, QSize outputPixels);
     void setCorner(int corner, QPointF fraction);  // typed by hand or reset
     QSize outputPixels() const;                    // of the monitor with the picture
@@ -68,12 +68,14 @@ signals:
     void changed();          // playback state, volume, loop
     void playlistChanged();
     void pictureChanged();
+    void draggingChanged(bool on);  // a corner is held with the mouse
     void uiRequested(Action action);
 
 private:
     void applyView();
     void mark(Action action);  // In and Out of the playing file
     void select(int corner);   // the crosshair jumps there
+    void setDragging(bool on);
     int nearest(QPointF fraction) const;
 
     Engine* engine_;

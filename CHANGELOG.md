@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased (0.1)
+## 1.0 - 2026-12-13
+
+First release, as a ZIP without an installer.
 
 - Full screen playback of videos and pictures with a looping playlist.
 - Control bar (Tab) with captions and keyboard shortcuts; control panel for two screens.
@@ -28,4 +30,5 @@
   size. `--simulate 1080x1920` shows it without turning a monitor.
 - Tooltips where a caption does not say it all.
 - Play after Stop starts the same file again.
+- While a corner is dragged with the mouse, the whole interface over the picture is hidden.
 - Six interface languages.

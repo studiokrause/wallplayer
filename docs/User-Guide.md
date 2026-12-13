@@ -15,6 +15,11 @@ the previous playlist: keep a list you need with "Save list". It goes to the sec
 
 Started on its own, the program always opens the last playlist, also when it holds one file.
 
+## Corners
+
+While a corner is held with the mouse, the bar and the windows over the picture are hidden; they come back
+when the button is let go.
+
 ## Portrait screens
 
 The bar keeps the size of its icons, captions and keys and takes two or more rows when the screen is narrow.

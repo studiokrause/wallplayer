@@ -12,6 +12,7 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QTimer>
+#include <QToolTip>
 #include <QVBoxLayout>
 
 #include "app/AdjustPanel.h"
@@ -103,6 +104,7 @@ void Ui::attach(AppCore* core, Thumbnailer* thumbs) {
     adjustPanel_ = new AdjustPanel(core_);
     adjust_ = overlay(adjustPanel_, T("Picture settings"), "picture");
     connect(core_, &AppCore::uiRequested, this, [this](Action a) { perform(a); });
+    connect(core_, &AppCore::draggingChanged, this, [this](bool on) { uncover(on); });
     // The only file on the list cannot be played: that must not leave a black screen.
     connect(core_->engine(), &Engine::unplayable, this, [this] {
         if (core_->files().size() == 1 && !dual()) showBar(true);
@@ -203,6 +205,19 @@ void Ui::put(QWidget* window, const QString& key, QRect usual) {
 
 void Ui::shade() {
     bar_->setWindowOpacity(bar_->frameGeometry().contains(QCursor::pos()) && !offscreen_ ? 1.0 : idleBarOpacity);
+}
+
+// The windows lie on the picture that is being fitted to the wall. The panel on another monitor stays.
+void Ui::uncover(bool on) {
+    if (on) {
+        covered_ = visibleWindows();
+        for (QWidget* w : covered_) w->hide();
+        QToolTip::hideText();
+    } else {
+        for (QWidget* w : std::as_const(covered_)) w->show();
+        covered_.clear();
+        shade();
+    }
 }
 
 void Ui::showBar(bool on) {

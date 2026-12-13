@@ -14,7 +14,8 @@ Direct3D 11 into textures, one HLSL shader for geometry and colour.
   Polish characters. No private e-mail address anywhere. Authors: "Studio Krause + Claude".
 - Release descriptions start with:
   `> **Always check for the latest version** - we keep fixing bugs and adding new features: [all releases](https://github.com/studiokrause/wallplayer/releases)`
-- Versions from 0.1, tags `vx.y`.
+- Versions from 1.0, every next release adds 0.1; tags `vx.y`. `scripts/package.ps1` makes the ZIP, the version
+  comes from `CMakeLists.txt`. Open work is in `docs/TODO.md`.
 - Every visible string goes through `T("…")` with a row in `src/core/Lang.cpp` (EN, PL, DE, ES, IT, FR).
 - No splash screen. The look follows ISO Recorder and ISO GrowingPlayer.
 - New screens, icons and promo art are shown to the owner before they are used.

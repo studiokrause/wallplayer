@@ -236,7 +236,7 @@ void AppCore::setPicture(const Picture& picture) {
 
 void AppCore::setKeystone(bool on) {
     keystone_ = on;
-    dragging_ = false;
+    setDragging(false);
     pointer_ = picture_.geometry.corners[corner_];
     applyView();
     emit pictureChanged();
@@ -276,7 +276,13 @@ void AppCore::pointerPressed(QPointF fraction) {
     if (!keystone_) return;
     select(nearest(fraction));
     grip_ = picture_.geometry.corners[corner_] - fraction;
-    dragging_ = true;
+    setDragging(true);
+}
+
+void AppCore::setDragging(bool on) {
+    if (dragging_ == on) return;
+    dragging_ = on;
+    emit draggingChanged(on);
 }
 
 QSize AppCore::outputPixels() const {

@@ -47,6 +47,7 @@ private:
     QWidget* overlay(QWidget* content, const QString& title = {}, const QString& key = {});
     void put(QWidget* window, const QString& key, QRect usual);  // where the person left it, or usual
     void shade();  // the bar fades while the mouse is elsewhere
+    void uncover(bool on);  // nothing over the picture while a corner is dragged
 
     VideoWindow* video_;
     AppCore* core_ = nullptr;
@@ -57,5 +58,6 @@ private:
     PanelWindow* panel_ = nullptr;
     class ControlBar* controls_ = nullptr;
     QSize simulated_;
+    QList<QWidget*> covered_;  // hidden for the time of a drag
     bool offscreen_ = false, fullScreen_ = true;
 };
