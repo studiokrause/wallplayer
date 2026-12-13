@@ -24,4 +24,8 @@
 - Bar buttons in groups spread over the whole width of the screen.
 - Shortcuts drawn as keys; a clear outline under the mouse and while pressed.
 - Each group of bar buttons has its own colour.
+- On a narrow (portrait) screen the bar wraps into two or more rows; icons, captions and keys keep their
+  size. `--simulate 1080x1920` shows it without turning a monitor.
+- Tooltips where a caption does not say it all.
+- Play after Stop starts the same file again.
 - Six interface languages.

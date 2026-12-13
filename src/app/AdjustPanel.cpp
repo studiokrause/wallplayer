@@ -25,9 +25,14 @@ AdjustPanel::AdjustPanel(AppCore* core, QWidget* parent) : QTabWidget(parent), c
 }
 
 void AdjustPanel::slider(QGridLayout* grid, int row, int column, const char* name, double low, double high,
-                         std::function<double(const Picture&)> get, std::function<void(Picture&, double)> set) {
+                         std::function<double(const Picture&)> get, std::function<void(Picture&, double)> set,
+                         const char* hint) {
     auto* label = new QLabel(T(name));
     auto* s = new Fader;
+    if (hint) {
+        label->setToolTip(T(hint));
+        s->setToolTip(T(hint));
+    }
     s->setRange(static_cast<int>(std::lround(low * 100)), static_cast<int>(std::lround(high * 100)));
     s->setOrigin(static_cast<int>(std::lround(get(Picture{}) * 100)));  // the fill shows the change from neutral
     auto* value = new QLabel;
@@ -65,11 +70,11 @@ QWidget* AdjustPanel::colourTab() {
     auto* grid = new QGridLayout(page);
     grid->setContentsMargins(14, 10, 14, 10);
     slider(grid, 0, 0, "Black point", 0, 0.5, [](const Picture& p) { return p.color.black; },
-           [](Picture& p, double v) { p.color.black = float(v); });
+           [](Picture& p, double v) { p.color.black = float(v); }, "Darker tones than this turn black");
     slider(grid, 1, 0, "White point", 0.5, 1, [](const Picture& p) { return p.color.white; },
-           [](Picture& p, double v) { p.color.white = float(v); });
+           [](Picture& p, double v) { p.color.white = float(v); }, "Lighter tones than this turn white");
     slider(grid, 2, 0, "Gamma", 0.3, 3, [](const Picture& p) { return p.color.gamma; },
-           [](Picture& p, double v) { p.color.gamma = float(v); });
+           [](Picture& p, double v) { p.color.gamma = float(v); }, "Brightness of the mid tones");
     slider(grid, 3, 0, "Contrast", 0, 2, [](const Picture& p) { return p.color.contrast; },
            [](Picture& p, double v) { p.color.contrast = float(v); });
     slider(grid, 4, 0, "Saturation", 0, 2, [](const Picture& p) { return p.color.saturation; },
@@ -140,6 +145,9 @@ QWidget* AdjustPanel::geometryTab() {
     auto* super = new QCheckBox(T("Supersampling 2×"));
     super->setFocusPolicy(Qt::NoFocus);
     grid->addWidget(super, 3, 6, 1, 3);
+    fit->setToolTip(T("Inside: the whole picture, with black bars.\nFill: no bars, the edges are cut.\nStretch: proportions are ignored."));
+    filter->setToolTip(T("How pixels are calculated when the picture is scaled or distorted"));
+    super->setToolTip(T("Smoother slanted edges; more work for the graphics card"));
     connect(fit, &QComboBox::activated, this, [this](int i) {
         Picture p = core_->picture();
         p.geometry.fit = static_cast<geom::Geometry::Fit>(i);
@@ -158,6 +166,7 @@ QWidget* AdjustPanel::geometryTab() {
 
     auto* cross = new QCheckBox(T("Crosshair"));
     cross->setFocusPolicy(Qt::NoFocus);
+    cross->setToolTip(T("Yellow lines on the output, through the corner being moved"));
     grid->addWidget(cross, 4, 0, 1, 3);
     connect(cross, &QCheckBox::clicked, this, [this](bool on) {
         core_->settings().crosshair = on;
@@ -185,6 +194,8 @@ QWidget* AdjustPanel::geometryTab() {
 // Where each corner of the picture stands, in pixels of the output; placed as on the screen.
 QWidget* AdjustPanel::cornerFields() {
     auto* box = new QGroupBox(T("Corner pin"));
+    const QString grab = T("The crosshair takes the corner nearest to the mouse.\nDrag anywhere to move it; the arrow keys move it by 1 px.");
+    box->setToolTip(grab);
     auto* grid = new QGridLayout(box);
     grid->setContentsMargins(10, 4, 10, 6);
     grid->setHorizontalSpacing(4);
@@ -200,6 +211,7 @@ QWidget* AdjustPanel::cornerFields() {
             field->setFocusPolicy(Qt::ClickFocus);
             field->setFixedWidth(54);
             field->setAlignment(Qt::AlignRight);
+            field->setToolTip(T("Position of this corner in output pixels; Enter applies.") + '\n' + grab);
             auto* back = new QPushButton(T("Reset"));
             back->setObjectName("reset");
             back->setFocusPolicy(Qt::NoFocus);

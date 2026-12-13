@@ -82,6 +82,7 @@ QLabel* PanelWindow::cell(QHBoxLayout* row, const char* caption, const char* sty
 PanelWindow::PanelWindow(AppCore* core, Thumbnailer* thumbs, QWidget* parent) : QWidget(parent), core_(core) {
     setWindowTitle(QStringLiteral("WallPlayer"));
     resize(1600, 900);
+    setAttribute(Qt::WA_AlwaysShowToolTips);
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(0);

@@ -57,6 +57,7 @@ public:
     void nudgeCorner(int dx, int dy, QSize outputPixels);
     void setCorner(int corner, QPointF fraction);  // typed by hand or reset
     QSize outputPixels() const;                    // of the monitor with the picture
+    void simulate(QSize size) { simulated_ = size; }
 
     void setVolume(int percent);
     void setLanguage(const QString& code);
@@ -79,6 +80,8 @@ private:
     RenderThread* renderer_;
     Settings settings_;
     QStringList files_;
+    QString stopped_;  // the file Stop was pressed on
+    QSize simulated_;
     Picture picture_;
     QString screenName_;
     bool keystone_ = false, dragging_ = false;

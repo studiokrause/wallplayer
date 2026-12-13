@@ -2,6 +2,7 @@
 #include <QAbstractButton>
 #include <QSlider>
 #include <QWidget>
+#include <algorithm>
 
 enum class Icon { Play, Stop, Pause, Back, Forward, Previous, Next, Loop, VolumeUp, VolumeDown, Mute, Playlist, Colour,
                   Geometry, FullScreen, Hide, Monitor, Open, Close };
@@ -13,8 +14,9 @@ public:
     void set(Icon icon, const QString& caption, const QString& shortcut);
     void setAccent(const QColor& color);  // invalid = normal button
     void setTint(const QColor& color) { tint_ = color; }  // colour of the button's group
-    QSize sizeHint() const override { return {82, 66}; }
-    QSize minimumSizeHint() const override { return {56, 66}; }  // many buttons on a small screen
+    // Icons, labels and keys are never scaled: a button may only get as narrow as its texts.
+    QSize sizeHint() const override { return {std::max(82, need_), 66}; }
+    QSize minimumSizeHint() const override { return {need_, 66}; }
 
 protected:
     void paintEvent(QPaintEvent*) override;
@@ -25,6 +27,7 @@ private:
     Icon icon_ = Icon::Play;
     QString caption_, shortcut_;
     QColor accent_, tint_;
+    int need_ = 56;
 };
 
 // Slider with a round knob; the line in the middle of the knob marks the exact value.

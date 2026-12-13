@@ -31,6 +31,7 @@ public:
     bool dual() const;
     QList<QWidget*> visibleWindows() const;  // for the screenshots
     void setOffscreen(bool on) { offscreen_ = on; }
+    void setSimulated(QSize size) { simulated_ = size; }  // pretend the monitor has this size
     void forcePanel();                       // the panel although there is one screen (screenshots)
 
 protected:
@@ -40,6 +41,7 @@ private:
     bool key(class QKeyEvent* e);
     void perform(Action action);
     void place();
+    QRect area() const;  // of the picture on its monitor
     void moveTo(int screen);  // the person picked a monitor
     // A frameless window on the video; with a title it gets a header to drag it by.
     QWidget* overlay(QWidget* content, const QString& title = {}, const QString& key = {});
@@ -53,5 +55,7 @@ private:
     QWidget *bar_ = nullptr, *playlist_ = nullptr, *adjust_ = nullptr, *prompt_ = nullptr;
     AdjustPanel* adjustPanel_ = nullptr;
     PanelWindow* panel_ = nullptr;
+    class ControlBar* controls_ = nullptr;
+    QSize simulated_;
     bool offscreen_ = false, fullScreen_ = true;
 };

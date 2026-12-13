@@ -62,7 +62,8 @@ int main(int argc, char** argv) {
     const QCommandLineOption shotsOpt("shots", "Save pictures of the interface into this folder and quit.", "dir");
     const QCommandLineOption registerOpt("register", "Offer WallPlayer as a video player in Windows and quit.");
     const QCommandLineOption unregisterOpt("unregister", "Remove that registration and quit.");
-    cli.addOptions({screenOpt, langOpt, secondsOpt, logOpt, hwdecOpt, muteOpt, mpvOpt, shotsOpt, registerOpt,
+    const QCommandLineOption simulateOpt("simulate", "Pretend the monitor has this size, e.g. 1080x1920.", "WxH");
+    cli.addOptions({simulateOpt, screenOpt, langOpt, secondsOpt, logOpt, hwdecOpt, muteOpt, mpvOpt, shotsOpt, registerOpt,
                     unregisterOpt});
     cli.process(app);
 
@@ -78,6 +79,11 @@ int main(int argc, char** argv) {
     // Absolute paths: the running program has another working folder.
     QStringList arguments;
     for (const QString& a : cli.positionalArguments()) arguments << QFileInfo(a).absoluteFilePath();
+    // A simulation runs beside the player and must not touch its settings.
+    const QStringList wanted = cli.value(simulateOpt).split('x');
+    const QSize simulated(wanted.value(0).toInt(), wanted.value(1).toInt());
+    if (!simulated.isEmpty() && !qEnvironmentVariableIsSet("WALLPLAYER_PROFILE"))
+        qputenv("WALLPLAYER_PROFILE", (Settings::profileDir() + "/simulate").toUtf8());
     SingleInstance instance(Settings::profileDir());
     if (!instance.primary() && !cli.isSet(shotsOpt)) return instance.send(arguments) ? 0 : 1;
 
@@ -99,6 +105,7 @@ int main(int argc, char** argv) {
     Thumbnailer thumbs;
     Ui ui(&video);
     ui.setOffscreen(cli.isSet(shotsOpt));
+    ui.setSimulated(simulated);
     ui.attach(&core, &thumbs);
 
     // The computer must not sleep or start the screen saver during a show.
@@ -134,7 +141,7 @@ int main(int argc, char** argv) {
     QScreen* offer = nullptr;
     if (cli.isSet(screenOpt)) {
         output = screens.value(cli.value(screenOpt).toInt(), output);
-    } else if (screens.size() > 1 && !cli.isSet(shotsOpt)) {
+    } else if (screens.size() > 1 && !cli.isSet(shotsOpt) && simulated.isEmpty()) {
         // A file opened on its own is shown at once, without the question.
         const Settings& s = core.settings();
         QScreen* remembered = nullptr;

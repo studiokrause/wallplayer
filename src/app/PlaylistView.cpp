@@ -167,9 +167,11 @@ PlaylistView::PlaylistView(AppCore* core, Thumbnailer* thumbs, QWidget* parent)
     grid->setContentsMargins(8, 6, 8, 8);
     grid->setSpacing(4);
     column->addLayout(grid);
-    const auto button = [this, grid](const char* text, int row, int col, auto action, int columns = 1) {
+    const auto button = [this, grid](const char* text, int row, int col, auto action, int columns = 1,
+                                     const char* hint = nullptr) {
         auto* b = new QPushButton(T(text));
         b->setFocusPolicy(Qt::NoFocus);
+        if (hint) b->setToolTip(T(hint));
         grid->addWidget(b, row, col, 1, columns);
         connect(b, &QPushButton::clicked, this, action);
     };
@@ -177,9 +179,10 @@ PlaylistView::PlaylistView(AppCore* core, Thumbnailer* thumbs, QWidget* parent)
     button("Add folder", 0, 1, [this] {
         const QString dir = QFileDialog::getExistingDirectory(this);
         if (!dir.isEmpty()) core_->addPaths({dir});
-    });
-    button("Remove from list", 1, 0, [this] { removeSelected(); });
-    button("Clear list", 1, 1, [this] { core_->setFiles({}); });
+    }, 1, "Adds everything in a folder, subfolders too");
+    button("Remove from list", 1, 0, [this] { removeSelected(); }, 1,
+           "Removes the ticked or highlighted files from the list, not from the disk");
+    button("Clear list", 1, 1, [this] { core_->setFiles({}); }, 1, "Empties the list; the files stay on the disk");
     button("Save list", 2, 0, [this] {
         const QString file = Dialogs::savePlaylist(this);
         if (!file.isEmpty()) core_->saveList(file);
@@ -187,8 +190,9 @@ PlaylistView::PlaylistView(AppCore* core, Thumbnailer* thumbs, QWidget* parent)
     button("Load list", 2, 1, [this] {
         const QString file = Dialogs::openPlaylist(this);
         if (!file.isEmpty()) core_->loadList(file);
-    });
-    button("Set as default player", 3, 0, [this] { core_->command(Action::DefaultPlayer); }, 2);
+    }, 1, "Replaces the current list");
+    button("Set as default player", 3, 0, [this] { core_->command(Action::DefaultPlayer); }, 2,
+           "Registers WallPlayer and opens Windows settings, where you choose it");
 
     connect(all_, &QCheckBox::clicked, this, [this](bool on) {
         for (int i = 0; i < list_->count(); ++i) list_->item(i)->setCheckState(on ? Qt::Checked : Qt::Unchecked);

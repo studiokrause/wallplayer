@@ -84,6 +84,7 @@ QWidget* Ui::overlay(QWidget* content, const QString& title, const QString& key)
     }
     layout->addWidget(content);
     window->setAttribute(Qt::WA_ShowWithoutActivating);
+    window->setAttribute(Qt::WA_AlwaysShowToolTips);  // these windows never have the focus
     if (offscreen_) window->setAttribute(Qt::WA_DontShowOnScreen);
     return window;
 }
@@ -92,7 +93,9 @@ void Ui::attach(AppCore* core, Thumbnailer* thumbs) {
     core_ = core;
     thumbs_ = thumbs;
     video_->attach(core);
-    bar_ = overlay(new ControlBar(core_, true));
+    controls_ = new ControlBar(core_, true);
+    bar_ = overlay(controls_);
+    controls_->rowsChanged = [this] { place(); };
     bar_->installEventFilter(this);
     auto* list = new PlaylistView(core_, thumbs_);
     list->hideTitle();  // the header of the window says it
@@ -121,7 +124,8 @@ void Ui::setOutput(QScreen* screen) {
     output_ = screen;
     core_->setScreenName(screen->name());
     video_->setScreen(screen);
-    video_->setGeometry(screen->geometry());
+    if (!simulated_.isEmpty()) core_->simulate(area().size());
+    video_->setGeometry(area());
     video_->show();
     // Screenshots of the one-screen interface can be taken on any monitor.
     if (screen != QGuiApplication::primaryScreen() && !offscreen_) {
@@ -164,10 +168,20 @@ void Ui::forcePanel() {
     }
 }
 
+QRect Ui::area() const {
+    QRect s = output_->geometry();
+    if (simulated_.isEmpty()) return s;
+    s.setSize(simulated_);
+    // On the screen itself a taller picture cannot be seen; screenshots keep the whole of it.
+    if (!offscreen_) s.setHeight(std::min(s.height(), output_->geometry().height()));
+    return s;
+}
+
 void Ui::place() {
-    if (!output_) return;
-    const QRect s = output_->geometry();
-    const int barHeight = bar_->sizeHint().height();
+    if (!output_ || !controls_) return;
+    const QRect s = area();
+    controls_->arrange(s.width());
+    const int barHeight = controls_->sizeHint().height();
     bar_->setGeometry(s.left(), s.bottom() + 1 - barHeight, s.width(), barHeight);
     const int top = s.top() + 24, height = s.height() - barHeight - 48;
     put(playlist_, "playlist", {s.right() + 1 - 400 - 24, top, 400, height});
@@ -176,7 +190,7 @@ void Ui::place() {
 }
 
 void Ui::put(QWidget* window, const QString& key, QRect usual) {
-    const QRect s = output_->geometry();
+    const QRect s = area();
     const auto& moved = core_->settings().windows;
     if (const auto it = moved.constFind(key); it != moved.constEnd()) {
         usual.moveTo(s.topLeft() + *it);
@@ -244,7 +258,7 @@ void Ui::perform(Action action) {
         if (dual()) break;  // the projector stays full screen
         fullScreen_ = !fullScreen_;
         video_->setFlag(Qt::FramelessWindowHint, fullScreen_);
-        video_->setGeometry(fullScreen_ ? output_->geometry() : output_->availableGeometry().adjusted(160, 120, -160, -120));
+        video_->setGeometry(fullScreen_ ? area() : output_->availableGeometry().adjusted(160, 120, -160, -120));
         break;
     case Action::Monitor1:
     case Action::Monitor2:
@@ -277,7 +291,7 @@ bool Ui::key(QKeyEvent* e) {
     }
     if (core_->keystone()) {
         const int step = e->modifiers() & Qt::ShiftModifier ? 10 : 1;
-        const QSize pixels = output_->size() * output_->devicePixelRatio();
+        const QSize pixels = core_->outputPixels();
         switch (e->key()) {
         case Qt::Key_Left: core_->nudgeCorner(-step, 0, pixels); return true;
         case Qt::Key_Right: core_->nudgeCorner(step, 0, pixels); return true;
@@ -360,12 +374,13 @@ void Ui::askSecondScreen(QScreen* screen) {
     };
     add("Yes", true, Settings::SecondScreen::Ask);
     add("Always", true, Settings::SecondScreen::Always);
+    buttons->itemAt(buttons->count() - 1)->widget()->setToolTip(T("Now and every time, without asking"));
     add("No", false, Settings::SecondScreen::Ask);
     delete prompt_;
     prompt_ = overlay(content, T("Second screen detected"));
     prompt_->adjustSize();
     // The question is asked while the picture is still on the primary screen.
-    const QRect s = output_->geometry();
+    const QRect s = area();
     prompt_->resize(std::max(420, prompt_->width()), prompt_->height());
     prompt_->move(s.center() - prompt_->rect().center());
     prompt_->show();

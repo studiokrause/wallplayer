@@ -16,7 +16,8 @@ public:
 
 private:
     void slider(QGridLayout* grid, int row, int column, const char* name, double low, double high,
-                std::function<double(const Picture&)> get, std::function<void(Picture&, double)> set);
+                std::function<double(const Picture&)> get, std::function<void(Picture&, double)> set,
+                const char* hint = nullptr);
     QWidget* colourTab();
     QWidget* cornerFields();
     QWidget* geometryTab();

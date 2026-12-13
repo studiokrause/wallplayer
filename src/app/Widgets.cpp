@@ -162,6 +162,11 @@ void ControlButton::set(Icon icon, const QString& caption, const QString& shortc
     icon_ = icon;
     caption_ = caption;
     shortcut_ = shortcut;
+    const auto wide = [](const QString& text, QFont::Weight weight) {
+        return int(std::ceil(QFontMetricsF(Theme::font(11, weight)).horizontalAdvance(text)));
+    };
+    need_ = std::max({56, wide(caption.toUpper(), QFont::Bold) + 8, wide(shortcut, QFont::DemiBold) + 18});
+    updateGeometry();
     update();
 }
 

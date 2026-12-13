@@ -15,6 +15,12 @@ the previous playlist: keep a list you need with "Save list". It goes to the sec
 
 Started on its own, the program always opens the last playlist, also when it holds one file.
 
+## Portrait screens
+
+The bar keeps the size of its icons, captions and keys and takes two or more rows when the screen is narrow.
+To see it on a landscape monitor, start `WallPlayer.exe --simulate 1080x1920 <files>`. The simulation has
+its own settings and can run beside the player.
+
 ## Default video player
 
 "Set as default player" under the playlist registers WallPlayer for your user account and opens the

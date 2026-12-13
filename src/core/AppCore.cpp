@@ -45,8 +45,10 @@ void AppCore::command(Action action) {
             start();
         else if (engine_->paused())
             engine_->setPaused(false);
-        else
+        else {
+            stopped_ = engine_->file();  // Play starts this file again
             engine_->stop();
+        }
         break;
     case Action::Pause:
         if (engine_->playing()) engine_->setPaused(!engine_->paused());
@@ -106,6 +108,7 @@ void AppCore::loadList(const QString& file) {
     engine_->setTrims(settings_.trims);
     setFiles(files);
     saveLater();
+    stopped_.clear();
     start();
 }
 
@@ -214,7 +217,7 @@ void AppCore::setFiles(const QStringList& files, bool save) {
 }
 
 void AppCore::playIndex(int index) { engine_->play(files_, index); }
-void AppCore::start() { engine_->play(files_, 0); }
+void AppCore::start() { engine_->play(files_, std::max<int>(0, files_.indexOf(stopped_))); }
 
 void AppCore::setScreenName(const QString& name) {
     if (!screenName_.isEmpty()) settings_.pictures.insert(screenName_, picture_);
@@ -244,6 +247,7 @@ int AppCore::nearest(QPointF fraction) const {
     for (const QScreen* screen : QGuiApplication::screens())
         if (screen->name() == screenName_ && screen->size().height() > 0)
             aspect = double(screen->size().width()) / screen->size().height();
+    if (!simulated_.isEmpty()) aspect = double(simulated_.width()) / simulated_.height();
     return geom::nearestCorner(picture_.geometry.corners, fraction, aspect);
 }
 
@@ -276,6 +280,7 @@ void AppCore::pointerPressed(QPointF fraction) {
 }
 
 QSize AppCore::outputPixels() const {
+    if (!simulated_.isEmpty()) return simulated_;
     for (const QScreen* screen : QGuiApplication::screens())
         if (screen->name() == screenName_) return screen->size() * screen->devicePixelRatio();
     return {1920, 1080};

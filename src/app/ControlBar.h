@@ -10,15 +10,27 @@ class ControlBar : public QWidget {
 public:
     // withHide: the overlay over the video can be hidden, the fixed panel cannot.
     ControlBar(AppCore* core, bool withHide, QWidget* parent = nullptr);
+    // Puts the button groups into as many rows as this width needs; true if that changed.
+    bool arrange(int width);
+    std::function<void()> rowsChanged;
+
+protected:
+    void resizeEvent(class QResizeEvent* e) override;
 
 private:
-    ControlButton* add(class QHBoxLayout* row, Action action);
     void refresh();
 
     AppCore* core_;
+    bool withHide_;
     SeekBar* seek_;
     Fader* volume_;
     class QLabel* percent_;
     class QPushButton *in_, *out_, *clear_;
     QList<std::pair<Action, ControlButton*>> buttons_;
+    class QVBoxLayout* rows_;
+    QList<QList<ControlButton*>> groups_;
+    QList<int> shape_;  // groups in each row
+    class QHBoxLayout* top_;
+    QWidget* loudness_;  // the volume gets a line of its own when the position bar needs the room
+    bool stacked_ = false;
 };
