@@ -71,6 +71,7 @@ public:
     void setLanguage(const QString& code);
     void setPictureSeconds(int seconds);
     void setCrosshair(bool on);  // the guides
+    void setLinked(bool Settings::* pair, bool on);  // sliders that move together
     void setCrosshairWidth(int pixels);
     void setCrosshairColor(bool picture, const QColor& color);  // picture: of the picture corners
     void saveLater();

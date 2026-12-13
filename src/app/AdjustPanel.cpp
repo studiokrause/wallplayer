@@ -10,6 +10,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSpinBox>
+#include <algorithm>
 #include <cmath>
 
 #include "app/Widgets.h"
@@ -96,6 +97,24 @@ void AdjustPanel::slider(QGridLayout* grid, int row, int column, const char* nam
     });
 }
 
+void AdjustPanel::link(QGridLayout* grid, int row, bool Settings::* pair, const char* hint) {
+    auto* b = new QPushButton;
+    b->setObjectName("reset");
+    b->setFocusPolicy(Qt::NoFocus);
+    b->setCheckable(true);
+    b->setIcon(linkIcon());
+    b->setIconSize(QSize(16, 16));
+    b->setToolTip(T(hint));
+    grid->addWidget(b, row, 4);
+    connect(b, &QPushButton::clicked, this, [this, pair](bool on) { core_->setLinked(pair, on); });
+    refreshers_.append([this, b, pair] { b->setChecked(core_->settings().*pair); });
+}
+
+void AdjustPanel::setPaired(bool Settings::* pair, double& moved, double& other, double value) const {
+    moved = value;
+    if (core_->settings().*pair) other = value;
+}
+
 QWidget* AdjustPanel::colourTab() {
     auto* page = new QWidget;
     auto* grid = new QGridLayout(page);
@@ -150,27 +169,51 @@ QWidget* AdjustPanel::geometryTab() {
     auto* cropping = new QGroupBox(T("Cropping"));
     auto* crop = new QGridLayout(cropping);
     crop->setContentsMargins(10, 4, 10, 6);
-    // Top and bottom in the upper row, left and right in the lower one.
+    // Top and bottom in the upper row, left and right in the lower one; the link button between them.
+    const auto sides = [this](Picture& p, bool left, double v) {
+        auto& g = p.geometry;
+        setPaired(&Settings::linkCropSides, left ? g.cropLeft : g.cropRight, left ? g.cropRight : g.cropLeft, v);
+    };
+    const auto ends = [this](Picture& p, bool top, double v) {
+        auto& g = p.geometry;
+        setPaired(&Settings::linkCropEnds, top ? g.cropTop : g.cropBottom, top ? g.cropBottom : g.cropTop, v);
+    };
     slider(crop, 1, 0, "From left", 0, 0.45, [](const Picture& p) { return p.geometry.cropLeft; },
-           [](Picture& p, double v) { p.geometry.cropLeft = v; });
-    slider(crop, 1, 4, "From right", 0, 0.45, [](const Picture& p) { return p.geometry.cropRight; },
-           [](Picture& p, double v) { p.geometry.cropRight = v; });
+           [sides](Picture& p, double v) { sides(p, true, v); });
+    slider(crop, 1, 5, "From right", 0, 0.45, [](const Picture& p) { return p.geometry.cropRight; },
+           [sides](Picture& p, double v) { sides(p, false, v); });
     slider(crop, 0, 0, "From top", 0, 0.45, [](const Picture& p) { return p.geometry.cropTop; },
-           [](Picture& p, double v) { p.geometry.cropTop = v; });
-    slider(crop, 0, 4, "From bottom", 0, 0.45, [](const Picture& p) { return p.geometry.cropBottom; },
-           [](Picture& p, double v) { p.geometry.cropBottom = v; });
+           [ends](Picture& p, double v) { ends(p, true, v); });
+    slider(crop, 0, 5, "From bottom", 0, 0.45, [](const Picture& p) { return p.geometry.cropBottom; },
+           [ends](Picture& p, double v) { ends(p, false, v); });
+    link(crop, 0, &Settings::linkCropEnds, "Top and bottom move together");
+    link(crop, 1, &Settings::linkCropSides, "Left and right move together");
     crop->setColumnStretch(1, 1);
-    crop->setColumnStretch(5, 1);
+    crop->setColumnStretch(6, 1);
     grid->addWidget(cropping, 1, 0, 1, 9);
     auto* scaling = new QGroupBox(T("Scale"));
     auto* scale = new QGridLayout(scaling);
     scale->setContentsMargins(10, 4, 10, 6);
+    // Linked, the two keep their proportion, and stop where either would leave its range.
+    const auto resize = [this](Picture& p, bool horizontal, double v) {
+        double& moved = horizontal ? p.geometry.scaleX : p.geometry.scaleY;
+        double& other = horizontal ? p.geometry.scaleY : p.geometry.scaleX;
+        if (core_->settings().linkScale && moved > 0 && other > 0) {
+            const double ratio = other / moved;
+            const double low = std::max(0.5, 0.5 / ratio), high = std::min(1.5, 1.5 / ratio);
+            moved = low <= high ? std::clamp(v, low, high) : v;
+            other = std::clamp(moved * ratio, 0.5, 1.5);
+        } else {
+            moved = v;
+        }
+    };
     slider(scale, 0, 0, "Horizontal", 0.5, 1.5, [](const Picture& p) { return p.geometry.scaleX; },
-           [](Picture& p, double v) { p.geometry.scaleX = v; }, "Makes the picture wider or narrower around its centre");
-    slider(scale, 0, 4, "Vertical", 0.5, 1.5, [](const Picture& p) { return p.geometry.scaleY; },
-           [](Picture& p, double v) { p.geometry.scaleY = v; }, "Makes the picture taller or shorter around its centre");
+           [resize](Picture& p, double v) { resize(p, true, v); }, "Makes the picture wider or narrower around its centre");
+    slider(scale, 0, 5, "Vertical", 0.5, 1.5, [](const Picture& p) { return p.geometry.scaleY; },
+           [resize](Picture& p, double v) { resize(p, false, v); }, "Makes the picture taller or shorter around its centre");
+    link(scale, 0, &Settings::linkScale, "Width and height scale together");
     scale->setColumnStretch(1, 1);
-    scale->setColumnStretch(5, 1);
+    scale->setColumnStretch(6, 1);
     grid->addWidget(scaling, 2, 0, 1, 9);
     grid->addWidget(cornerFields(), 3, 0, 1, 9);
 

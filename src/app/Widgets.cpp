@@ -135,6 +135,24 @@ void paintKnob(QPainter& p, QPointF c) {
 }
 }  // namespace
 
+QIcon linkIcon() {
+    QIcon icon;
+    for (const auto& [state, colour] : {std::pair{QIcon::Off, QColor(0xd6, 0xd6, 0xd6)}, {QIcon::On, QColor(0x15, 0x15, 0x15)}}) {
+        QPixmap picture(64, 64);
+        picture.fill(Qt::transparent);
+        QPainter p(&picture);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.translate(32, 32);
+        p.rotate(-45);
+        p.setPen(QPen(colour, 6.5, Qt::SolidLine, Qt::RoundCap));
+        p.drawRoundedRect(QRectF(-28, -11, 34, 22), 11, 11);
+        p.drawRoundedRect(QRectF(-6, -11, 34, 22), 11, 11);
+        p.end();
+        icon.addPixmap(picture, QIcon::Normal, state);
+    }
+    return icon;
+}
+
 Fader::Fader(QWidget* parent) : QSlider(Qt::Horizontal, parent) {
     setFocusPolicy(Qt::NoFocus);
     setMinimumHeight(22);

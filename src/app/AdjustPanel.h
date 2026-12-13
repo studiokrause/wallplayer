@@ -21,6 +21,10 @@ private:
     void slider(QGridLayout* grid, int row, int column, const char* name, double low, double high,
                 std::function<double(const Picture&)> get, std::function<void(Picture&, double)> set,
                 const char* hint = nullptr);
+    // A button between two sliders; while it is on, they move together.
+    void link(QGridLayout* grid, int row, bool Settings::* pair, const char* hint);
+    // Sets one side of a pair and, when linked, gives the other the same value.
+    void setPaired(bool Settings::* pair, double& moved, double& other, double value) const;
     QWidget* scrolled(QWidget* page);
     QWidget* colourTab();
     QWidget* cornerFields();

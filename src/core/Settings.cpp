@@ -109,6 +109,9 @@ void Settings::load() {
     muted = o.value("muted").toBool(muted);
     loop = static_cast<Engine::Loop>(std::clamp(o.value("loop").toInt(static_cast<int>(loop)), 0, 2));
     crosshair = o.value("crosshair").toBool(crosshair);
+    linkScale = o.value("linkScale").toBool(linkScale);
+    linkCropSides = o.value("linkCropSides").toBool(linkCropSides);
+    linkCropEnds = o.value("linkCropEnds").toBool(linkCropEnds);
     secondScreen = static_cast<SecondScreen>(std::clamp(o.value("secondScreen").toInt(), 0, 2));
     outputScreen = o.value("outputScreen").toString();
     const QJsonObject marks = o.value("trims").toObject();
@@ -153,6 +156,9 @@ void Settings::save() const {
         {"muted", muted},
         {"loop", static_cast<int>(loop)},
         {"crosshair", crosshair},
+        {"linkScale", linkScale},
+        {"linkCropSides", linkCropSides},
+        {"linkCropEnds", linkCropEnds},
         {"secondScreen", static_cast<int>(secondScreen)},
         {"outputScreen", outputScreen},
         {"screens", screens},

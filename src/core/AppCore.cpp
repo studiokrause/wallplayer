@@ -201,6 +201,12 @@ void AppCore::setCrosshair(bool on) {
     emit pictureChanged();  // every checkbox of this setting follows
 }
 
+void AppCore::setLinked(bool Settings::* pair, bool on) {
+    settings_.*pair = on;
+    saveLater();
+    emit pictureChanged();  // the other copy of the panel follows
+}
+
 void AppCore::setCrosshairWidth(int pixels) {
     settings_.crosshairWidth = pixels;
     applyView();

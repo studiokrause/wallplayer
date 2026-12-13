@@ -39,6 +39,10 @@ struct Settings {
     bool muted = false;
     Engine::Loop loop = Engine::Loop::List;
     bool crosshair = true;
+    // Pairs of sliders in the geometry panel that move together.
+    bool linkScale = true;
+    bool linkCropSides = false;  // left and right
+    bool linkCropEnds = false;   // top and bottom
     SecondScreen secondScreen = SecondScreen::Ask;
     QString outputScreen;              // screen name, empty = primary
     QHash<QString, Picture> pictures;  // by screen name

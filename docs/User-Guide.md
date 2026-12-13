@@ -20,6 +20,10 @@ Started on its own, the program always opens the last playlist, also when it hol
 "Horizontal" and "Vertical" under "Scale" in the geometry panel make the fitted picture narrower or wider and
 shorter or taller around its centre, from 0.5 to 1.5.
 
+The chain button between two sliders links them. For the scale it is on at first: width and height change
+together and keep their proportion. Under "Cropping" it can tie top to bottom and left to right: both then
+take the same value.
+
 ## Corners
 
 While a corner is held with the mouse, the bar and the windows over the picture are hidden; they come back

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3 - 2026-12-13
+
+- Link buttons (a chain) in the geometry panel: width and height scale together (on at first), and top with
+  bottom or left with right cropping can be moved together.
+- The settings and the installer name the maker after the version: "by studio.krause".
+
 ## 1.2 - 2026-12-13
 
 - An installer (`WallPlayer-1.2-setup.exe`) beside the ZIP.

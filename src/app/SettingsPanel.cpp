@@ -237,7 +237,7 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
 
     auto* foot = new QHBoxLayout;
     column->addLayout(foot);
-    auto* version = new QLabel(QStringLiteral("WallPlayer " APP_VERSION));
+    auto* version = new QLabel(QStringLiteral("WallPlayer " APP_VERSION " by studio.krause"));
     version->setObjectName("dim");
     foot->addWidget(version);
     foot->addStretch();

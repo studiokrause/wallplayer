@@ -1,8 +1,11 @@
 #pragma once
+#include <QIcon>
 #include <QAbstractButton>
 #include <QSlider>
 #include <QWidget>
 #include <algorithm>
+
+QIcon linkIcon();  // two links of a chain, dark while the button is on
 
 enum class Icon { Play, Stop, Pause, Back, Forward, Previous, Next, Loop, VolumeUp, VolumeDown, Mute, Playlist, Colour,
                   Geometry, FullScreen, Hide, Monitor, Open, Close, Gear };

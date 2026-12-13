@@ -40,7 +40,7 @@ the other one.
 - **Controls**: every button has a caption and shows its keyboard shortcut; **Tab** shows and hides them.
 - **Corner pin (keystone)**: drag anywhere to move the nearest corner, with guide lines running across the
   whole output; arrow keys for single pixels.
-- **Picture**: rotation, mirroring, scaling in width and height, cropping of each side, black and white point,
+- **Picture**: rotation, mirroring, scaling in width and height (linked or apart), cropping of each side, black and white point,
   gamma, contrast, saturation, choice of scaling filters, 2× supersampling. Every slider has its own reset.
 - **Screens**: a "Screens" button lists the monitors and moves the picture there; it also ends a duplicated
   desktop. With a second screen the picture goes there and the control panel stays on the first one.
