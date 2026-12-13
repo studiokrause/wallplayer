@@ -63,6 +63,7 @@ public:
     void setLanguage(const QString& code);
     void setPictureSeconds(int seconds);
     void setCrosshairWidth(int pixels);
+    void setCrosshairColor(bool picture, const QColor& color);  // picture: of the picture corners
     void saveLater();
     void saveNow();
 

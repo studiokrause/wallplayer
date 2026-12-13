@@ -1,4 +1,5 @@
 #pragma once
+#include <QColor>
 #include <QHash>
 #include <QPoint>
 #include <QString>
@@ -29,6 +30,8 @@ struct Settings {
     bool checkDefault = false;  // at start, ask to be the default player
     int pictureSeconds = 10;
     int crosshairWidth = 2;  // pixels
+    QColor crosshairColor{0xff, 0xe0, 0x00};  // of the corner being moved
+    QColor pictureColor{0xff, 0x1f, 0x1a};    // of the corners of the picture
     QStringList associate = FileTypes::usualTypes();  // types the program is offered for
     int volume = 100;
     bool muted = false;

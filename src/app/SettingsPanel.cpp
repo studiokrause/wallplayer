@@ -1,6 +1,7 @@
 #include "app/SettingsPanel.h"
 
 #include <QCheckBox>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QDir>
 #include <QFileDialog>
@@ -12,6 +13,7 @@
 #include <QSpinBox>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <memory>
 
 #include "core/FileTypes.h"
 #include "core/Lang.h"
@@ -80,6 +82,56 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
     grid->addWidget(line, 3, 1);
     connect(line, &QSpinBox::valueChanged, this, [this](int v) { core_->setCrosshairWidth(v); });
 
+    // Ready colours, one click each, and any other one behind the last button.
+    const auto colours = [this, grid](const char* name, bool picture, int row) {
+        auto* line = new QHBoxLayout;
+        line->setSpacing(4);
+        auto swatches = std::make_shared<QList<QPushButton*>>();
+        const auto chosen = [this, picture] {
+            return picture ? core_->settings().pictureColor : core_->settings().crosshairColor;
+        };
+        const auto paint = [chosen, swatches] {
+            bool found = false;
+            for (int i = 0; i < swatches->size(); ++i) {
+                QPushButton* b = swatches->at(i);
+                const bool last = i == swatches->size() - 1;
+                const QColor colour = last ? chosen() : QColor(b->property("colour").toString());
+                const bool on = last ? !found : colour == chosen();
+                found = found || on;
+                b->setStyleSheet(QStringLiteral("min-width:18px; max-width:18px; min-height:18px; max-height:18px;"
+                                                "padding:0; border:2px solid %1; %2")
+                                     .arg(on ? "#ffffff" : "#505050",
+                                          last && !on ? QString() : "background:" + colour.name() + ';'));
+            }
+        };
+        for (const char* preset : {"#ffe000", "#ff1f1a", "#00e040", "#00d8ff", "#2060ff", "#ff30d0", "#ffffff"}) {
+            auto* b = button(QString());
+            b->setProperty("colour", QString::fromLatin1(preset));
+            swatches->append(b);
+            line->addWidget(b);
+            connect(b, &QPushButton::clicked, this, [this, picture, paint, preset] {
+                core_->setCrosshairColor(picture, QColor(QString::fromLatin1(preset)));
+                paint();
+            });
+        }
+        auto* other = button(QStringLiteral("…"));
+        other->setToolTip(T("Another colour"));
+        swatches->append(other);
+        line->addWidget(other);
+        line->addStretch();
+        connect(other, &QPushButton::clicked, this, [this, picture, paint, chosen] {
+            const QColor colour = QColorDialog::getColor(chosen(), this);
+            if (!colour.isValid()) return;
+            core_->setCrosshairColor(picture, colour);
+            paint();
+        });
+        paint();
+        grid->addWidget(new QLabel(T(name)), row, 0);
+        grid->addLayout(line, row, 1);
+    };
+    colours("Colour of the dragged corner", false, 4);
+    colours("Colour of the picture corners", true, 5);
+
     auto* folder = new QLabel;
     folder->setObjectName("dim");
     folder->setMinimumWidth(10);
@@ -96,8 +148,8 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
     pick->addWidget(folder, 1);
     pick->addWidget(browse);
     pick->addWidget(clear);
-    grid->addWidget(new QLabel(T("Folder for file windows")), 4, 0);
-    grid->addLayout(pick, 4, 1);
+    grid->addWidget(new QLabel(T("Folder for file windows")), 6, 0);
+    grid->addLayout(pick, 6, 1);
     connect(browse, &QPushButton::clicked, this, [this, showFolder] {
         const QString dir = QFileDialog::getExistingDirectory(this, {}, core_->settings().defaultFolder);
         if (dir.isEmpty()) return;

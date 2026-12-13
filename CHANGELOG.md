@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2 - not released yet
+
+- The colours of both kinds of crosshair can be chosen in the settings.
+
 ## 1.1 - 2026-12-13
 
 - Red crosshairs in all four corners of the picture itself; the yellow one is still the one that is dragged.

@@ -21,6 +21,8 @@ struct Constants {
     int supersample, crosshair, hasVideo, lineWidth;
     float cornerPos[4][2];  // the corners of the picture, output pixels
     float screenSize[2];
+    float padding[2];
+    float movedColor[4], pictureColor[4];
 };
 
 const char* kShader = R"(
@@ -35,6 +37,7 @@ cbuffer Constants : register(b0) {
     int supersample, crosshair, hasVideo, lineWidth;
     float4 cornerPos[2];  // two points in each
     float2 screenSize;
+    float4 movedColor, pictureColor;
 };
 Texture2D video : register(t0);
 SamplerState linearClamp : register(s0);
@@ -149,13 +152,13 @@ float4 pixelMain(float4 position : SV_Position) : SV_Target {
         if (s.a > 0.0) color = grade(s.rgb / s.a) * s.a;
     }
     if (crosshair) {
-        // Red marks where the picture really ends, yellow the corner that is being moved (on top).
+        // Where the picture really ends, and on top of that the corner that is being moved.
         if (hasVideo)
             [unroll] for (int i = 0; i < 4; ++i) {
                 float2 corner = i < 2 ? (i == 0 ? cornerPos[0].xy : cornerPos[0].zw) : (i == 2 ? cornerPos[1].xy : cornerPos[1].zw);
-                if (onCross(pixel, corner, screenSize)) color = float3(1.0, 0.12, 0.1);
+                if (onCross(pixel, corner, screenSize)) color = pictureColor.rgb;
             }
-        if (onCross(pixel, crosshairPos, screenSize)) color = float3(1.0, 0.88, 0.0);
+        if (onCross(pixel, crosshairPos, screenSize)) color = movedColor.rgb;
     }
     return float4(color, 1.0);
 }
@@ -239,6 +242,13 @@ void Warp::draw(ID3D11DeviceContext* context, ID3D11RenderTargetView* target, ID
     c.crosshair = params.crosshair;
     c.hasVideo = hasVideo;
     c.lineWidth = params.crosshairWidth;
+    const auto put = [](float (&to)[4], const QColor& from) {
+        to[0] = float(from.redF());
+        to[1] = float(from.greenF());
+        to[2] = float(from.blueF());
+    };
+    put(c.movedColor, params.movedColor);
+    put(c.pictureColor, params.pictureColor);
     c.screenSize[0] = float(w);
     c.screenSize[1] = float(h);
 

@@ -38,7 +38,8 @@ The "Settings" button before "Close" (**Ctrl+,**) opens one window with what is 
 - the interface language (changes at once);
 - what to do when a second screen is found: ask, move the picture there, stay;
 - how long a picture stays on screen;
-- the width of the crosshair lines, 1 to 10 pixels;
+- the width of the crosshair lines, 1 to 10 pixels, and their colours: of the dragged corner (yellow at
+  first) and of the picture corners (red at first);
 - the folder the file windows start in;
 - see-through or solid control bar and windows;
 - ask before closing;

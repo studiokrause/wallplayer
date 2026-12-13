@@ -93,6 +93,12 @@ void Settings::load() {
     checkDefault = o.value("checkDefault").toBool(checkDefault);
     pictureSeconds = std::clamp(o.value("pictureSeconds").toInt(pictureSeconds), 1, 3600);
     crosshairWidth = std::clamp(o.value("crosshairWidth").toInt(crosshairWidth), 1, 10);
+    const auto colour = [&o](const char* name, QColor& value) {
+        const QColor read(o.value(QLatin1String(name)).toString());
+        if (read.isValid()) value = read;
+    };
+    colour("crosshairColor", crosshairColor);
+    colour("pictureColor", pictureColor);
     if (o.contains("associate")) {
         associate.clear();
         for (const QJsonValue& v : o.value("associate").toArray()) associate << v.toString();
@@ -136,6 +142,8 @@ void Settings::save() const {
         {"checkDefault", checkDefault},
         {"pictureSeconds", pictureSeconds},
         {"crosshairWidth", crosshairWidth},
+        {"crosshairColor", crosshairColor.name()},
+        {"pictureColor", pictureColor.name()},
         {"associate", QJsonArray::fromStringList(associate)},
         {"volume", volume},
         {"muted", muted},

@@ -176,7 +176,7 @@ QWidget* AdjustPanel::geometryTab() {
 
     auto* cross = new QCheckBox(T("Crosshair"));
     cross->setFocusPolicy(Qt::NoFocus);
-    cross->setToolTip(T("Lines on the output: yellow through the corner being moved, red through the corners of the picture"));
+    cross->setToolTip(T("Lines on the output through the corner being moved and the corners of the picture"));
     grid->addWidget(cross, 5, 0, 1, 3);
     connect(cross, &QCheckBox::clicked, this, [this](bool on) {
         core_->settings().crosshair = on;

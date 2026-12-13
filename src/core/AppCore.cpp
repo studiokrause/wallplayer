@@ -161,6 +161,12 @@ void AppCore::setCrosshairWidth(int pixels) {
     saveLater();
 }
 
+void AppCore::setCrosshairColor(bool picture, const QColor& color) {
+    (picture ? settings_.pictureColor : settings_.crosshairColor) = color;
+    applyView();
+    saveLater();
+}
+
 void AppCore::setLanguage(const QString& code) {
     settings_.language = code;
     Lang::set(code);
@@ -331,5 +337,7 @@ void AppCore::applyView() {
     v.crosshair = keystone_ && settings_.crosshair;
     v.crosshairPos = pointer_;
     v.crosshairWidth = settings_.crosshairWidth;
+    v.movedColor = settings_.crosshairColor;
+    v.pictureColor = settings_.pictureColor;
     renderer_->setParams(v);
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include <QColor>
 #include <QPointF>
 #include <QSize>
 #include <QString>
@@ -27,6 +28,7 @@ struct ViewParams {
     bool crosshair = false;
     QPointF crosshairPos;  // screen fractions
     int crosshairWidth = 2;  // pixels
+    QColor movedColor{0xff, 0xe0, 0x00}, pictureColor{0xff, 0x1f, 0x1a};
 };
 
 // Draws the video texture to the output with crop, rotation, flip, corner pin, filter and colour
