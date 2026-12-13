@@ -1,7 +1,9 @@
 # Changelog
 
-## 1.2 - not released yet
+## 1.2 - 2026-12-13
 
+- An installer (`WallPlayer-1.2-setup.exe`) beside the ZIP.
+- No console window when the program starts.
 - The colours of both kinds of guides (called crosshairs before) can be chosen in the settings.
 - One "Screens" button instead of "Monitor 1" to "Monitor 4". It shows where the picture is and opens a
   list above itself, as Win+P does (a second click closes it); Ctrl+1 to Ctrl+4 work as before.

@@ -2,11 +2,10 @@
 
 ## Later
 
-- Installer.
+- Code signing of the installer and the program.
 - Reordering the list with Alt+Up / Alt+Down.
 - Test pattern for setting up a projector.
 - A hint on the empty black screen.
-- Screenshots in the README and the User Guide of the present interface.
 
 ## Known problems
 

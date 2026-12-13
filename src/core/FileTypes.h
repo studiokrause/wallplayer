@@ -14,4 +14,6 @@ const QStringList& usualTypes();  // videos and the own playlist: ticked until t
 void registerPlayer(const QString& exe, const QStringList& types = usualTypes(), const QString& root = userSoftware);
 bool isDefault(const QString& extension);  // Windows opens such files with WallPlayer
 void unregisterPlayer(const QString& root = userSoftware);
+// The registration points to another copy of the program, which must keep it.
+bool registeredElsewhere(const QString& exe, const QString& root = userSoftware);
 }  // namespace FileTypes

@@ -1,6 +1,7 @@
 #include "app/Shots.h"
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QDir>
 #include <QKeyEvent>
 #include <QListWidget>
@@ -107,6 +108,12 @@ void takeShots(const QString& dir, Ui& ui, AppCore& core, VideoWindow& video) {
              for (QWidget* w : QApplication::topLevelWidgets())
                  if (w->isVisible() && w->width() > 1200 && w->height() > 700) w->grab().save(dir + "/7-panel.png");
              Q_UNUSED(ui);
+         }},
+        {300, [&core] { core.command(Action::AppSettings); }},
+        {800,
+         [&ui, dir] {
+             for (QWidget* w : ui.visibleWindows())
+                 if (w->findChild<QCheckBox*>() && w->width() < 900) w->grab().save(dir + "/8-settings.png");
          }},
         {300,
          [&core] {

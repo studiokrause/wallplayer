@@ -72,7 +72,8 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (cli.isSet(unregisterOpt)) {
-        FileTypes::unregisterPlayer();
+        // Also what the uninstaller calls: a registration of another copy stays.
+        if (!FileTypes::registeredElsewhere(QApplication::applicationFilePath())) FileTypes::unregisterPlayer();
         return 0;
     }
 

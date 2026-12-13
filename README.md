@@ -1,59 +1,102 @@
-![WallPlayer](docs/social-preview.jpg)
+![WallPlayer: a quiet projection of lines and blocks on a building, and the control panel](docs/social-preview.jpg)
 
-# WallPlayer
+# <img src="res/icon.png" width="48" align="top" alt=""> WallPlayer
 
-A video player for projectors on Windows. It starts full screen, loops, and shows nothing but the picture.
-**Tab** brings the controls out and hides them again.
+**WallPlayer is a video player for projectors, for Windows. One player to rule all screens.** It starts full
+screen, loops, and shows nothing but the picture; **Tab** brings the controls out and hides them again. It fits
+the picture to the wall with a corner pin, and keeps a control panel on your own screen while the show runs on
+the other one.
 
-## Download
+![The control bar over the picture](docs/screenshots/control-bar.jpg)
 
-Take `WallPlayer-<version>-win64.zip` from the [latest release](https://github.com/studiokrause/wallplayer/releases/latest),
-unpack it anywhere and run `WallPlayer\WallPlayer.exe`. Windows 10 or 11, 64-bit. There is no installer yet.
+*The pictures being played in the screenshots and the building in the header are AI-generated illustrations.*
+
+- **[Download — latest release](https://github.com/studiokrause/wallplayer/releases/latest)**: installer or portable ZIP
+- **[Documentation — user guide](docs/User-Guide.md)**
+  - [Starting](docs/User-Guide.md#starting) · [A single file](docs/User-Guide.md#a-single-file) · [Settings](docs/User-Guide.md#settings)
+  - [Playlist](docs/User-Guide.md#playlist) · [In and Out points](docs/User-Guide.md#in-and-out-points) · [Geometry and keystone](docs/User-Guide.md#geometry-and-keystone) · [Choosing the monitor](docs/User-Guide.md#choosing-the-monitor)
+  - **[Keyboard](docs/User-Guide.md#keys)**
+
+[GPL-3.0 License](LICENSE) · [Changelog / version history](CHANGELOG.md)
+
+[Source code and building](#building-from-source)
+
+## Contents
+
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Testing and limitations](#testing-and-limitations)
+- [License](#license)
+- [Project documents](#project-documents)
+- [Building from source](#building-from-source)
+- [Authors](#authors)
 
 ## Features
 
-- Videos and still pictures (mpv/FFmpeg inside), hardware decoding through Direct3D 11.
-- Full screen, looping list, the next file prepared in advance.
-- Every button has a caption and shows its keyboard shortcut.
-- Corner pin (keystone) with yellow guides running across the whole output, and red ones in the four
-  corners of the picture itself.
-- Rotation, mirroring, scaling in width and height, cropping of each side, black and white point, gamma, contrast, saturation.
-- Choice of scaling filters, 2× supersampling.
-- Every slider has its own reset button.
-- A "Screens" button lists the monitors and moves the picture there; it also ends a duplicated desktop.
-- A second screen is detected: the picture goes there, the control panel stays on the first one.
-- Playlist with thumbnails, drag and drop, group operations with checkboxes, `.vwplaylist` files.
-- In and Out points for every file.
-- Works as a video player for single files: open one from Explorer and it plays full screen at once.
-- Long paths and network shares.
-- Interface in English, Polish, German, Spanish, Italian and French.
+- **Playback**: videos and still pictures (mpv/FFmpeg inside), hardware decoding through Direct3D 11, full
+  screen, a looping list with the next file prepared in advance.
+- **Controls**: every button has a caption and shows its keyboard shortcut; **Tab** shows and hides them.
+- **Corner pin (keystone)**: drag anywhere to move the nearest corner, with guide lines running across the
+  whole output; arrow keys for single pixels.
+- **Picture**: rotation, mirroring, scaling in width and height, cropping of each side, black and white point,
+  gamma, contrast, saturation, choice of scaling filters, 2× supersampling. Every slider has its own reset.
+- **Screens**: a "Screens" button lists the monitors and moves the picture there; it also ends a duplicated
+  desktop. With a second screen the picture goes there and the control panel stays on the first one.
+- **Playlist**: thumbnails, drag and drop, group operations with checkboxes, `.vwplaylist` files.
+- **In and Out points** for every file, set with keys or dragged on the position bar.
+- **Everyday player**: open a single file from Explorer and it plays full screen at once; long paths and
+  network shares.
+- **Languages**: English, Polish, German, Spanish, Italian and French.
 
 ## Screenshots
 
-| Control bar over the video | Playlist |
+| Corner pin with guides | Control panel (two screens) |
 |---|---|
-| ![Control bar](docs/screenshots/control-bar.jpg) | ![Playlist](docs/screenshots/playlist.jpg) |
-| **Keystone** | **Control panel (two screens)** |
-| ![Keystone](docs/screenshots/keystone.jpg) | ![Control panel](docs/screenshots/control-panel.jpg) |
+| ![Corner pin](docs/screenshots/keystone.jpg) | ![Control panel](docs/screenshots/control-panel.jpg) |
+| **Playlist** | **Settings** |
+| ![Playlist](docs/screenshots/playlist.jpg) | ![Settings](docs/screenshots/settings.jpg) |
 
-The pictures being played in the screenshots and in the header are AI-generated illustrations.
+## Requirements
 
-## Keys
+Windows 10 or 11, 64-bit, and a graphics card with Direct3D 11. Nothing else: all libraries are in the package.
 
-The full list is in the [User Guide](docs/User-Guide.md).
+## Installation
 
-| Key | Action |
-|---|---|
-| Tab | show or hide the controls |
-| Enter / S | play / stop |
-| Space | pause |
-| I / O / X | set In, set Out, clear both |
-| P, C, G | playlist, colour, geometry |
-| Esc | close the open window, then the bar |
-| Ctrl+, | settings |
-| Alt+F4 / Ctrl+Q | quit |
+- **Installer**: run `WallPlayer-<version>-setup.exe`. It installs for the current user without
+  administrator rights (the first window also offers the whole computer) and adds a Start menu entry.
+- **Portable**: unpack `WallPlayer-<version>-win64.zip` anywhere and run `WallPlayer\WallPlayer.exe`.
 
-## Build
+The files are not code signed, so Windows may show "Windows protected your PC": choose "More info", then
+"Run anyway". The SHA-256 sums are in the release notes.
+
+Settings and the playlist are kept in `%APPDATA%\WallPlayer` and stay after uninstalling.
+
+## Testing and limitations
+
+- Developed and tried on Windows 10 with Intel UHD 630 graphics and a television as the second screen.
+- Not tried yet on a real projector, or when unplugging a monitor during a show.
+- "Extend desktop" has not been tried on a really duplicated desktop.
+- With 4K files a frame now and then comes up to 0.1 s late (measured on Intel UHD 630).
+
+## License
+
+GPL-3.0, see [LICENSE](LICENSE).
+
+### Third-party components
+
+mpv and FFmpeg (GPL), Qt 6 (LGPL) and the Microsoft Visual C++ runtime, see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## Project documents
+
+- [User Guide](docs/User-Guide.md)
+- [Changelog](CHANGELOG.md)
+- [To do](docs/TODO.md)
+- [Notes for contributors](AGENTS.md)
+
+## Building from source
 
 You need Windows 10 or 11 (64-bit), Visual Studio Build Tools with C++ and CMake, Qt 6.10 for MSVC and 7-Zip.
 
@@ -64,11 +107,9 @@ You need Windows 10 or 11 (64-bit), Visual Studio Build Tools with C++ and CMake
 The script downloads the libmpv development package on the first run. The program is `build\WallPlayer.exe`;
 the build puts the Qt libraries next to it.
 
-## Known problems
+`.\scripts\package.ps1` makes the portable ZIP, then `.\scripts\installer.ps1` the installer (needs
+Inno Setup 6). Both land in `dist\`.
 
-- With 4K files a frame now and then comes up to 0.1 s late (measured on Intel UHD 630).
+## Authors
 
-## Licence
-
-GPL-3.0, see [LICENSE](LICENSE). Third-party components: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-Authors: Studio Krause + Claude.
+Studio Krause + Claude.

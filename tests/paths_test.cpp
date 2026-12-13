@@ -41,7 +41,10 @@ private slots:
             QVERIFY(!reg.contains("Classes/.mkv/OpenWithProgids/WallPlayer.Video"));
             QVERIFY(!reg.contains("Classes/.vwplaylist/."));
         }
+        QVERIFY(!FileTypes::registeredElsewhere("C:/WallPlayer.exe", root));
+        QVERIFY(FileTypes::registeredElsewhere("C:/Program Files/WallPlayer/WallPlayer.exe", root));
         FileTypes::unregisterPlayer(root);
+        QVERIFY(!FileTypes::registeredElsewhere("C:/WallPlayer.exe", root));
         QSettings reg(root, QSettings::NativeFormat);
         QVERIFY(!reg.contains("RegisteredApplications/WallPlayer"));
         QVERIFY(!reg.contains("Classes/WallPlayer.Video/."));

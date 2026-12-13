@@ -81,6 +81,12 @@ void FileTypes::registerPlayer(const QString& exe, const QStringList& types, con
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
 }
 
+bool FileTypes::registeredElsewhere(const QString& exe, const QString& root) {
+    const QSettings reg(root, QSettings::NativeFormat);
+    const QString command = reg.value(application + "/shell/open/command/.").toString();
+    return !command.isEmpty() && !command.startsWith('"' + QDir::toNativeSeparators(exe) + '"', Qt::CaseInsensitive);
+}
+
 void FileTypes::unregisterPlayer(const QString& root) {
     {
         QSettings reg(root, QSettings::NativeFormat);

@@ -43,6 +43,8 @@ add_executable(WallPlayer
     src/render/RenderThread.cpp
     src/render/SourceRenderer.cpp
     src/render/Warp.cpp)
+# A windowed program: no console window behind the picture.
+set_target_properties(WallPlayer PROPERTIES WIN32_EXECUTABLE TRUE)
 target_include_directories(WallPlayer PRIVATE src)
 target_link_libraries(WallPlayer PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network mpv d3d11 dxgi d3dcompiler shlwapi)
 target_compile_definitions(WallPlayer PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN
