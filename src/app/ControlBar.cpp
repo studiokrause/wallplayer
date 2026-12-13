@@ -92,6 +92,11 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent)
                 else
                     core_->command(action);
             });
+            // Windows may hand the click that closed the list on to the button: it must not reopen it.
+            if (action == Action::Screens)
+                connect(b, &QAbstractButton::pressed, this, [this] {
+                    screensClosing_ = screens_ || (screensGone_.isValid() && screensGone_.elapsed() < 100);
+                });
             members << b;
         }
         groups_ << members;
@@ -140,9 +145,20 @@ void ControlBar::showState(ControlButton* button) {
 }
 
 void ControlBar::openScreens(ControlButton* button) {
+    if (screensClosing_) {
+        if (screens_) screens_->close();
+        screensClosing_ = false;
+        return;
+    }
     duplicated_ = Displays::duplicated();
     refresh();
-    (new ScreensPopup(core_, duplicated_, this))->openAbove(button);
+    auto* list = new ScreensPopup(core_, duplicated_, this);
+    screens_ = list;
+    list->closed = [this] {
+        screens_ = nullptr;
+        screensGone_.start();
+    };
+    list->openAbove(button);
 }
 
 bool ControlBar::arrange(int width) {

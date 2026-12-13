@@ -67,6 +67,11 @@ ScreensPopup::ScreensPopup(AppCore* core, const QList<QStringList>& duplicated, 
     });
 }
 
+void ScreensPopup::hideEvent(QHideEvent* e) {
+    QWidget::hideEvent(e);
+    if (closed) closed();
+}
+
 void ScreensPopup::openAbove(const QWidget* button) {
     adjustSize();
     const QPoint top = button->mapToGlobal(QPoint(button->width() / 2, 0));

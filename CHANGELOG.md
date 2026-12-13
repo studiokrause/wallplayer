@@ -4,7 +4,7 @@
 
 - The colours of both kinds of guides (called crosshairs before) can be chosen in the settings.
 - One "Screens" button instead of "Monitor 1" to "Monitor 4". It shows where the picture is and opens a
-  list above itself, as Win+P does; Ctrl+1 to Ctrl+4 work as before.
+  list above itself, as Win+P does (a second click closes it); Ctrl+1 to Ctrl+4 work as before.
 - A duplicated desktop is shown on the button and in the list, with "Extend desktop".
 - "Show guides" in the settings, the same switch as "Guides" in the geometry panel.
 - The In and Out marks on the position bar can be dragged; the picture stands still and follows the mouse.

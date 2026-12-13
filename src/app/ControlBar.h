@@ -1,4 +1,6 @@
 #pragma once
+#include <QElapsedTimer>
+#include <QPointer>
 #include <QWidget>
 #include <functional>
 
@@ -37,4 +39,7 @@ private:
     bool stacked_ = false;
     QList<QStringList> duplicated_;  // monitors that show the same picture
     int tick_ = 0;
+    QPointer<QWidget> screens_;   // the open list of monitors
+    QElapsedTimer screensGone_;   // since it was closed
+    bool screensClosing_ = false;  // this click on the button is the one that closes the list
 };

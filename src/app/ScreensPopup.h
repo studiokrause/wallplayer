@@ -1,5 +1,6 @@
 #pragma once
 #include <QWidget>
+#include <functional>
 
 #include "core/AppCore.h"
 
@@ -11,4 +12,8 @@ public:
     ScreensPopup(AppCore* core, const QList<QStringList>& duplicated, QWidget* parent);
     // Opens above the button, on its monitor.
     void openAbove(const QWidget* button);
+    std::function<void()> closed;
+
+protected:
+    void hideEvent(class QHideEvent* e) override;
 };

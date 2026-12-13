@@ -79,7 +79,7 @@ and the preview gets the room. The height is remembered.
 
 ## Choosing the monitor
 
-The "Screens" button on the bar shows which monitor has the picture. It opens a list above itself, as
+The "Screens" button on the bar shows which monitor has the picture. A click opens a list above it (a second click closes it), as
 Win+P does: every monitor (up to four) with its name, size, orientation, the main screen and the one with
 the picture. **Ctrl+1** to **Ctrl+4** move the picture without the list.
 
