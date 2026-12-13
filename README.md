@@ -20,7 +20,7 @@ unpack it anywhere and run `WallPlayer\WallPlayer.exe`. Windows 10 or 11, 64-bit
 - Rotation, mirroring, scaling in width and height, cropping of each side, black and white point, gamma, contrast, saturation.
 - Choice of scaling filters, 2× supersampling.
 - Every slider has its own reset button.
-- One button for every monitor moves the picture there.
+- A "Screens" button lists the monitors and moves the picture there; it also ends a duplicated desktop.
 - A second screen is detected: the picture goes there, the control panel stays on the first one.
 - Playlist with thumbnails, drag and drop, group operations with checkboxes, `.vwplaylist` files.
 - In and Out points for every file.

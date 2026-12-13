@@ -172,12 +172,18 @@ void ControlButton::set(Icon icon, const QString& caption, const QString& shortc
     icon_ = icon;
     caption_ = caption;
     shortcut_ = shortcut;
+    state_ = false;
     const auto wide = [](const QString& text, QFont::Weight weight) {
         return int(std::ceil(QFontMetricsF(Theme::font(11, weight)).horizontalAdvance(text)));
     };
     need_ = std::max({56, wide(caption.toUpper(), QFont::Bold) + 8, wide(shortcut, QFont::DemiBold) + 18});
     updateGeometry();
     update();
+}
+
+void ControlButton::setState(const QString& state) {
+    set(icon_, caption_, state);
+    state_ = true;
 }
 
 void ControlButton::setAccent(const QColor& color) {
@@ -215,6 +221,11 @@ void ControlButton::paintEvent(QPaintEvent*) {
     p.setFont(font);
     p.drawText(QRect(0, 28, width(), 17), Qt::AlignCenter, caption_.toUpper());
     if (shortcut_.isEmpty()) return;
+    if (state_) {  // plain text: a key cap would look like something to press
+        p.setFont(Theme::font(11, QFont::DemiBold));
+        p.drawText(QRect(0, 45, width(), 18), Qt::AlignCenter, shortcut_);
+        return;
+    }
     // The shortcut looks like a key: light text on a dark cap.
     p.setFont(Theme::font(11, QFont::DemiBold));
     const double keyWidth = std::min(QFontMetricsF(p.font()).horizontalAdvance(shortcut_) + 12, width() - 6.0);

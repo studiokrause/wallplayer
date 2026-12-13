@@ -12,6 +12,7 @@ class ControlButton : public QAbstractButton {
 public:
     explicit ControlButton(QWidget* parent = nullptr);
     void set(Icon icon, const QString& caption, const QString& shortcut);
+    void setState(const QString& state);  // a line of status text in place of the shortcut
     void setAccent(const QColor& color);  // invalid = normal button
     void setTint(const QColor& color) { tint_ = color; }  // colour of the button's group
     // Icons, labels and keys are never scaled: a button may only get as narrow as its texts.
@@ -28,6 +29,7 @@ private:
     QString caption_, shortcut_;
     QColor accent_, tint_;
     int need_ = 56;
+    bool state_ = false;
 };
 
 // Slider with a round knob; the line in the middle of the knob marks the exact value.

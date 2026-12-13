@@ -9,8 +9,10 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include "app/ScreensPopup.h"
 #include "app/Shortcuts.h"
 #include "app/Theme.h"
+#include "core/Displays.h"
 #include "core/Lang.h"
 #include "media/MpvPlayer.h"
 
@@ -84,7 +86,12 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent)
             auto* b = new ControlButton(this);
             b->setTint(tint);
             buttons_.append({action, b});
-            connect(b, &QAbstractButton::clicked, this, [this, action] { core_->command(action); });
+            connect(b, &QAbstractButton::clicked, this, [this, action, b] {
+                if (action == Action::Screens)
+                    openScreens(b);
+                else
+                    core_->command(action);
+            });
             members << b;
         }
         groups_ << members;
@@ -94,8 +101,8 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent)
                              Action::Next, Action::Loop, Action::Playlist});
     group(QColor(0xb98be0), {Action::Colour, Action::Geometry});
     group(QColor(0x34c2b0), {Action::Mute, Action::VolumeDown, Action::VolumeUp});
-    // Full screen, and where the picture goes: one button for every connected monitor.
-    group(QColor(0xdcb354), {Action::FullScreen, Action::Monitor1, Action::Monitor2, Action::Monitor3, Action::Monitor4});
+    // Full screen, and where the picture goes.
+    group(QColor(0xdcb354), {Action::FullScreen, Action::Screens});
     if (withHide) group(QColor(0x8c8c8c), {Action::ToggleUi});
     group(QColor(0x8c8c8c), {Action::AppSettings});
     group(QColor(0xe06060), {Action::Quit});
@@ -104,15 +111,38 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent)
     connect(core_, &AppCore::pictureChanged, this, &ControlBar::refresh);  // moved to another monitor
     connect(qApp, &QGuiApplication::screenAdded, this, &ControlBar::refresh);
     connect(qApp, &QGuiApplication::screenRemoved, this, &ControlBar::refresh, Qt::QueuedConnection);
+    duplicated_ = Displays::duplicated();
     auto* timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, [this] {
         if (!isVisible()) return;
+        // Duplicating (Win+P) does not always tell the program: look once a second.
+        if (++tick_ % 10 == 0) {
+            if (const auto now = Displays::duplicated(); now != duplicated_) {
+                duplicated_ = now;
+                refresh();
+            }
+        }
         MpvPlayer* p = core_->engine()->current();
         const Trim trim = core_->engine()->trim();
         seek_->set(p->position(), p->duration(), trim.in, trim.out);
     });
     timer->start(100);
     refresh();
+}
+
+void ControlBar::showState(ControlButton* button) {
+    const QList<QScreen*> screens = QGuiApplication::screens();
+    int picture = 1;
+    for (int i = 0; i < screens.size(); ++i)
+        if (screens[i]->name() == core_->screenName()) picture = i + 1;
+    button->setState(duplicated_.isEmpty() ? T("picture: %1").arg(picture) : T("duplicated"));
+    button->setAccent(duplicated_.isEmpty() ? QColor() : Theme::amber);
+}
+
+void ControlBar::openScreens(ControlButton* button) {
+    duplicated_ = Displays::duplicated();
+    refresh();
+    (new ScreensPopup(core_, duplicated_, this))->openAbove(button);
 }
 
 bool ControlBar::arrange(int width) {
@@ -237,28 +267,11 @@ void ControlBar::refresh() {
         case Action::Geometry: icon = Icon::Geometry; caption = T("Geometry"); break;
         case Action::FullScreen: icon = Icon::FullScreen; caption = T("Full screen"); break;
         case Action::ToggleUi: icon = Icon::Hide; caption = T("Hide"); break;
-        case Action::Monitor1:
-        case Action::Monitor2:
-        case Action::Monitor3:
-        case Action::Monitor4: {
-            const int n = static_cast<int>(action) - static_cast<int>(Action::Monitor1);
-            const QList<QScreen*> screens = QGuiApplication::screens();
-            button->setVisible(n < screens.size());
-            if (n >= screens.size()) continue;
-            const QScreen* screen = screens[n];
-            const QSize size = screen->size() * screen->devicePixelRatio();
-            icon = Icon::Monitor;
-            caption = T("Monitor") + ' ' + QString::number(n + 1);
-            if (screen->name() == core_->screenName()) accent = Theme::orange;
-            button->setToolTip(QStringLiteral("%1: %2, %3 × %4")
-                                   .arg(T("Move the picture here"),
-                                        screen->model().isEmpty() ? screen->name() : screen->model())
-                                   .arg(size.width())
-                                   .arg(size.height()));
-            button->set(icon, caption, Shortcuts::label(action));
-            button->setAccent(accent);
+        case Action::Screens:
+            button->set(Icon::Monitor, T("Screens"), {});
+            button->setToolTip(T("Move the picture to another monitor (Ctrl+1 to Ctrl+4)"));
+            showState(button);
             continue;
-        }
         default: break;
         }
         button->set(icon, caption, Shortcuts::label(action));

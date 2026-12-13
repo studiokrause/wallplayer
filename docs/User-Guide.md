@@ -79,8 +79,15 @@ and the preview gets the room. The height is remembered.
 
 ## Choosing the monitor
 
-The bar has one "Monitor" button for every connected output (up to four), also **Ctrl+1** to **Ctrl+4**;
-the lit one shows the picture. The choice is remembered. If that monitor is unplugged, the picture returns
+The "Screens" button on the bar shows which monitor has the picture. It opens a list above itself, as
+Win+P does: every monitor (up to four) with its name, size, orientation, the main screen and the one with
+the picture. **Ctrl+1** to **Ctrl+4** move the picture without the list.
+
+When Windows duplicates the desktop, the monitors count as one screen: the button says "duplicated", the
+list names the monitors and "Extend desktop" gives each its own picture again. WallPlayer changes nothing
+in Windows unless you press it.
+
+The choice is remembered. If that monitor is unplugged, the picture returns
 to the primary one.
 
 ## Keys

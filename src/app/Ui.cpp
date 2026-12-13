@@ -429,6 +429,8 @@ bool Ui::eventFilter(QObject* watched, QEvent* event) {
     // Widgets and the video window only; dialogs keep their own keys.
     if (!watched->isWidgetType() && watched != video_) return false;
     if (QApplication::activeModalWidget()) return false;
+    // An open list (the monitors, a combo box) closes on Esc by itself; the windows behind it stay.
+    if (QApplication::activePopupWidget() && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) return false;
     auto* e = static_cast<QKeyEvent*>(event);
     // A number field gets its own keys; Tab, Esc and the Ctrl shortcuts stay with the program.
     if (auto* field = qobject_cast<QAbstractSpinBox*>(watched)) {

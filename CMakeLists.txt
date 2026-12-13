@@ -25,6 +25,8 @@ add_executable(WallPlayer
     src/app/PanelWindow.cpp
     src/app/PlaylistView.cpp
     src/app/SettingsPanel.cpp
+    src/app/ScreensPopup.cpp
+    src/core/Displays.cpp
     src/app/Shots.cpp
     src/app/SingleInstance.cpp
     src/app/Ui.cpp

@@ -19,6 +19,8 @@ protected:
 
 private:
     void refresh();
+    void showState(ControlButton* button);  // of the "Screens" button
+    void openScreens(ControlButton* button);
 
     AppCore* core_;
     bool withHide_;
@@ -33,4 +35,6 @@ private:
     class QHBoxLayout* top_;
     QWidget* loudness_;  // the volume gets a line of its own when the position bar needs the room
     bool stacked_ = false;
+    QList<QStringList> duplicated_;  // monitors that show the same picture
+    int tick_ = 0;
 };

@@ -11,7 +11,8 @@ enum class Action {
     PlayStop, Pause, Back, Forward, Previous, Next, Loop, VolumeUp, VolumeDown, Mute,
     Playlist, Colour, Geometry, FullScreen, ToggleUi, Quit, MarkIn, MarkOut, ClearMarks, 
     Monitor1, Monitor2, Monitor3, Monitor4,  // keep together: the number is counted from Monitor1
-    OpenFiles, AppSettings
+    OpenFiles, AppSettings,
+    Screens  // the list of monitors above its button; the bar handles it itself
 };
 
 // The state of the program, without any window.
