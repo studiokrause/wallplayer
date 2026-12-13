@@ -289,6 +289,20 @@ void AppCore::pointerPressed(QPointF fraction) {
     dragging_ = true;
 }
 
+QSize AppCore::outputPixels() const {
+    for (const QScreen* screen : QGuiApplication::screens())
+        if (screen->name() == screenName_) return screen->size() * screen->devicePixelRatio();
+    return {1920, 1080};
+}
+
+void AppCore::setCorner(int corner, QPointF fraction) {
+    corner_ = corner;
+    pointer_ = fraction;
+    Picture p = picture_;
+    p.geometry.corners[corner] = fraction;
+    setPicture(p);
+}
+
 void AppCore::nudgeCorner(int dx, int dy, QSize outputPixels) {
     if (!keystone_ || outputPixels.isEmpty()) return;
     Picture p = picture_;

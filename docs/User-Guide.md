@@ -87,6 +87,9 @@ and drag anywhere (on the output, or on the preview of the control panel) and th
 the mouse does. The arrow keys move the chosen corner by 1 pixel, with Shift by 10. The crosshair can be
 switched off.
 
+The panel also shows X and Y of every corner in pixels of the output. They follow the mouse and the
+arrows, can be typed in (Enter applies) and each has its own "Reset".
+
 Rotation, mirroring, cropping and the scaling filter are in the same panel. Colour settings are in the
 colour panel (**C**). Both are remembered separately for every screen. Every slider, the volume one too, has a
 "Reset" button that returns it to the neutral value.

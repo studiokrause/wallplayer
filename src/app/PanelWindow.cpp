@@ -112,7 +112,7 @@ PanelWindow::PanelWindow(AppCore* core, Thumbnailer* thumbs, QWidget* parent) : 
     middle->addLayout(right, 1);
     right->addWidget(new PreviewView(core_), 1);
     adjust_ = new AdjustPanel(core_);
-    adjust_->setFixedHeight(300);
+    adjust_->setFixedHeight(380);
     right->addWidget(adjust_);
     column->addWidget(new ControlBar(core_, false));
 

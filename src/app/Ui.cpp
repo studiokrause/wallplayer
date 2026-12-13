@@ -1,5 +1,6 @@
 #include "app/Ui.h"
 
+#include <QAbstractSpinBox>
 #include <QApplication>
 #include <QDesktopServices>
 #include <QUrl>
@@ -124,7 +125,7 @@ void Ui::place() {
     bar_->setGeometry(s.left(), s.bottom() + 1 - barHeight, s.width(), barHeight);
     const int top = s.top() + 24, height = s.height() - barHeight - 48;
     playlist_->setGeometry(s.right() + 1 - 400 - 24, top, 400, height);
-    adjust_->setGeometry(s.left() + 24, s.bottom() + 1 - barHeight - 24 - 330, 640, 330);
+    adjust_->setGeometry(s.left() + 24, s.bottom() + 1 - barHeight - 24 - 390, 640, 390);
 }
 
 void Ui::showBar(bool on) {
@@ -235,7 +236,27 @@ bool Ui::eventFilter(QObject* watched, QEvent* event) {
     // Widgets and the video window only; dialogs keep their own keys.
     if (!watched->isWidgetType() && watched != video_) return false;
     if (QApplication::activeModalWidget()) return false;
-    return key(static_cast<QKeyEvent*>(event));
+    auto* e = static_cast<QKeyEvent*>(event);
+    // A number field gets its own keys; Tab, Esc and the Ctrl shortcuts stay with the program.
+    if (auto* field = qobject_cast<QAbstractSpinBox*>(watched)) {
+        if (e->key() == Qt::Key_Escape) {
+            field->clearFocus();
+            return true;
+        }
+        const bool editing = e->matches(QKeySequence::Copy) || e->matches(QKeySequence::Paste) ||
+                             e->matches(QKeySequence::Cut) || e->matches(QKeySequence::SelectAll) ||
+                             e->matches(QKeySequence::Undo);
+        const bool program = e->key() == Qt::Key_Tab || (e->modifiers() & Qt::ControlModifier && !editing);
+        if (!program) {
+            // Handed over here: a key the field does not use must not travel on and become a shortcut.
+            field->event(e);
+            // After Enter the keys belong to the player again.
+            if (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) field->clearFocus();
+            e->accept();  // an ignored key would still be offered to the parent
+            return true;
+        }
+    }
+    return key(e);
 }
 
 void Ui::askSecondScreen(QScreen* screen) {

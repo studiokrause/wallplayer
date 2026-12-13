@@ -16,4 +16,5 @@
 - "Open" button (Ctrl+O); file windows offer only supported formats.
 - A reset button next to every slider.
 - Playlists are saved as `.vwplaylist`; `.m3u8` and `.m3u` can still be loaded.
+- X and Y fields for the four corners, each with its own reset.
 - Six interface languages.

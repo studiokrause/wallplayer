@@ -6,6 +6,7 @@
 #include <QGroupBox>
 #include <QLabel>
 #include <QPushButton>
+#include <QSpinBox>
 #include <cmath>
 
 #include "app/Widgets.h"
@@ -113,17 +114,19 @@ QWidget* AdjustPanel::geometryTab() {
     auto* cropping = new QGroupBox(T("Cropping"));
     auto* crop = new QGridLayout(cropping);
     crop->setContentsMargins(10, 4, 10, 6);
-    slider(crop, 0, 0, "From left", 0, 0.45, [](const Picture& p) { return p.geometry.cropLeft; },
+    // Top and bottom in the upper row, left and right in the lower one.
+    slider(crop, 1, 0, "From left", 0, 0.45, [](const Picture& p) { return p.geometry.cropLeft; },
            [](Picture& p, double v) { p.geometry.cropLeft = v; });
-    slider(crop, 1, 0, "From right", 0, 0.45, [](const Picture& p) { return p.geometry.cropRight; },
+    slider(crop, 1, 4, "From right", 0, 0.45, [](const Picture& p) { return p.geometry.cropRight; },
            [](Picture& p, double v) { p.geometry.cropRight = v; });
-    slider(crop, 0, 4, "From top", 0, 0.45, [](const Picture& p) { return p.geometry.cropTop; },
+    slider(crop, 0, 0, "From top", 0, 0.45, [](const Picture& p) { return p.geometry.cropTop; },
            [](Picture& p, double v) { p.geometry.cropTop = v; });
-    slider(crop, 1, 4, "From bottom", 0, 0.45, [](const Picture& p) { return p.geometry.cropBottom; },
+    slider(crop, 0, 4, "From bottom", 0, 0.45, [](const Picture& p) { return p.geometry.cropBottom; },
            [](Picture& p, double v) { p.geometry.cropBottom = v; });
     crop->setColumnStretch(1, 1);
     crop->setColumnStretch(5, 1);
-    grid->addWidget(cropping, 1, 0, 2, 9);
+    grid->addWidget(cropping, 1, 0, 1, 9);
+    grid->addWidget(cornerFields(), 2, 0, 1, 9);
 
     auto* fit = new QComboBox;
     fit->addItems({T("Fit: inside"), T("Fit: fill"), T("Fit: stretch")});
@@ -177,6 +180,65 @@ QWidget* AdjustPanel::geometryTab() {
         cross->setChecked(core_->settings().crosshair);
     });
     return page;
+}
+
+// Where each corner of the picture stands, in pixels of the output; placed as on the screen.
+QWidget* AdjustPanel::cornerFields() {
+    auto* box = new QGroupBox(T("Corner pin"));
+    auto* grid = new QGridLayout(box);
+    grid->setContentsMargins(10, 4, 10, 6);
+    grid->setHorizontalSpacing(4);
+    const char* names[4] = {"1 ↖", "2 ↗", "3 ↘", "4 ↙"};
+    const int place[4][2] = {{0, 0}, {0, 1}, {1, 1}, {1, 0}};  // row, side
+    for (int corner = 0; corner < 4; ++corner) {
+        const int row = place[corner][0], first = place[corner][1] * 8;
+        grid->addWidget(new QLabel(QString::fromUtf8(names[corner])), row, first);
+        for (int axis = 0; axis < 2; ++axis) {
+            auto* field = new QSpinBox;
+            field->setButtonSymbols(QAbstractSpinBox::NoButtons);
+            field->setKeyboardTracking(false);  // applies on Enter or when the field is left
+            field->setFocusPolicy(Qt::ClickFocus);
+            field->setFixedWidth(54);
+            field->setAlignment(Qt::AlignRight);
+            auto* back = new QPushButton(T("Reset"));
+            back->setObjectName("reset");
+            back->setFocusPolicy(Qt::NoFocus);
+            const int column = first + 1 + axis * 3;
+            grid->addWidget(new QLabel(axis ? "Y" : "X"), row, column);
+            grid->addWidget(field, row, column + 1);
+            grid->addWidget(back, row, column + 2);
+
+            const auto move = [this, corner, axis](int pixels) {
+                const QSize size = core_->outputPixels();
+                QPointF at = core_->picture().geometry.corners[corner];
+                if (axis)
+                    at.setY(double(pixels) / size.height());
+                else
+                    at.setX(double(pixels) / size.width());
+                core_->setCorner(corner, at);
+            };
+            const auto neutral = [this, corner, axis] {
+                const QPointF at = geom::Geometry().corners[corner];
+                const QSize size = core_->outputPixels();
+                return static_cast<int>(std::lround(axis ? at.y() * size.height() : at.x() * size.width()));
+            };
+            connect(field, &QSpinBox::valueChanged, this, move);
+            connect(back, &QPushButton::clicked, this, [move, neutral] { move(neutral()); });
+            refreshers_.append([this, field, back, corner, axis, neutral] {
+                const QSize size = core_->outputPixels();
+                const int length = axis ? size.height() : size.width();
+                const QPointF at = core_->picture().geometry.corners[corner];
+                const int pixels = static_cast<int>(std::lround((axis ? at.y() : at.x()) * length));
+                const QSignalBlocker block(field);
+                field->setRange(-length, 2 * length);
+                // Setting the same value again would wipe what is being typed.
+                if (field->value() != pixels) field->setValue(pixels);
+                back->setEnabled(pixels != neutral());
+            });
+        }
+    }
+    grid->setColumnStretch(7, 1);  // between the left and the right corners
+    return box;
 }
 
 void AdjustPanel::refresh() {

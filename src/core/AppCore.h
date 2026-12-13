@@ -56,6 +56,8 @@ public:
     void pointerPressed(QPointF fraction);  // drags the nearest corner
     void pointerReleased() { dragging_ = false; }
     void nudgeCorner(int dx, int dy, QSize outputPixels);
+    void setCorner(int corner, QPointF fraction);  // typed by hand or reset
+    QSize outputPixels() const;                    // of the monitor with the picture
 
     void setVolume(int percent);
     void setLanguage(const QString& code);
