@@ -50,7 +50,7 @@ the other one.
 - **Playlist**: thumbnails, the progress of the file on screen turning red before its end, drag and drop, group operations with checkboxes, `.vwplaylist` files.
 - **In and Out points** for every file, set with keys or dragged on the position bar.
 - **Everyday player**: open a single file from Explorer and it plays full screen at once; long paths and
-  network shares.
+  network shares. Registered files get icons with their format (MP4, MOV, JPG...) written on them.
 - **Languages**: English, Polish, German, Spanish, Italian and French.
 
 ## Screenshots

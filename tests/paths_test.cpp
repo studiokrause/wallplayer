@@ -62,18 +62,25 @@ private slots:
             QSettings reg(root, QSettings::NativeFormat);
             QCOMPARE(reg.value("Classes/WallPlayer.Video/shell/open/command/.").toString(),
                      QString("\"C:\\Program Files\\WallPlayer\\WallPlayer.exe\" \"%1\""));
-            QCOMPARE(reg.value("WallPlayer/Capabilities/FileAssociations/.mp4").toString(), QString("WallPlayer.Video"));
-            QVERIFY(reg.contains("Classes/.mkv/OpenWithProgids/WallPlayer.Video"));
+            QCOMPARE(reg.value("WallPlayer/Capabilities/FileAssociations/.mp4").toString(), QString("WallPlayer.mp4"));
+            QVERIFY(reg.contains("Classes/.mkv/OpenWithProgids/WallPlayer.mkv"));
+            QCOMPARE(reg.value("Classes/WallPlayer.mkv/shell/open/command/.").toString(),
+                     QString("\"C:\\Program Files\\WallPlayer\\WallPlayer.exe\" \"%1\""));
+            // Every type points to its own icon in the program.
+            QCOMPARE(reg.value("Classes/WallPlayer.mkv/DefaultIcon/.").toString(),
+                     QString("\"C:\\Program Files\\WallPlayer\\WallPlayer.exe\",-%1").arg(FileTypes::iconId("mkv")));
+            QCOMPARE(reg.value("Classes/WallPlayer.png/.").toString(), QString("Picture (WallPlayer)"));
             QCOMPARE(reg.value("Classes/.vwplaylist/.").toString(), QString("WallPlayer.Playlist"));
-            QVERIFY(reg.contains("Classes/.png/OpenWithProgids/WallPlayer.Video"));
-            QVERIFY(!reg.contains("Classes/.avi/OpenWithProgids/WallPlayer.Video"));  // not ticked
+            QVERIFY(reg.contains("Classes/.png/OpenWithProgids/WallPlayer.png"));
+            QVERIFY(!reg.contains("Classes/.avi/OpenWithProgids/WallPlayer.avi"));  // not ticked
         }
         QVERIFY(!FileTypes::isDefault("wallplayer-selftest"));
         // Ticking fewer types takes the others away.
         FileTypes::registerPlayer("C:/WallPlayer.exe", {"mp4"}, root);
         {
             QSettings reg(root, QSettings::NativeFormat);
-            QVERIFY(!reg.contains("Classes/.mkv/OpenWithProgids/WallPlayer.Video"));
+            QVERIFY(!reg.contains("Classes/.mkv/OpenWithProgids/WallPlayer.mkv"));
+            QVERIFY(!reg.contains("Classes/WallPlayer.mkv/."));
             QVERIFY(!reg.contains("Classes/.vwplaylist/."));
         }
         QVERIFY(!FileTypes::registeredElsewhere("C:/WallPlayer.exe", root));
@@ -83,6 +90,7 @@ private slots:
         QSettings reg(root, QSettings::NativeFormat);
         QVERIFY(!reg.contains("RegisteredApplications/WallPlayer"));
         QVERIFY(!reg.contains("Classes/WallPlayer.Video/."));
+        QVERIFY(!reg.contains("Classes/WallPlayer.mp4/."));
         QVERIFY(!reg.contains("Classes/.vwplaylist/."));
         reg.clear();
         QSettings("HKEY_CURRENT_USER\\Software", QSettings::NativeFormat).remove("WallPlayer-selftest");

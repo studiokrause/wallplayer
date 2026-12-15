@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6 - 2026-12-15
+
+- File icons: each registered type shows its format (MP4, MOV, JPG, LIST...) on a sheet with the program's
+  picture; orange for videos, green for pictures, yellow for playlists. Drawn by `scripts/file-icons.py`.
+
 ## 1.5 - 2026-12-15
 
 - Test card (T): a grid for the geometry, then a colour chart with grey steps, ramps, RGB values and the limits of

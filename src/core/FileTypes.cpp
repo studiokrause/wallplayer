@@ -6,8 +6,11 @@
 #include <shlwapi.h>
 
 namespace {
+// Before 1.5 one type stood for every video and picture; it stays for the people who chose it as the default.
 const QString progId = QStringLiteral("WallPlayer.Video");
 const QString listId = QStringLiteral("WallPlayer.Playlist");
+// Each extension has a type of its own, so that it can show its own icon.
+QString typeId(const QString& extension) { return QStringLiteral("WallPlayer.") + extension; }
 const QString application = QStringLiteral("Classes/Applications/WallPlayer.exe");
 }  // namespace
 
@@ -36,6 +39,12 @@ const QStringList& FileTypes::usualTypes() {
     return list;
 }
 
+int FileTypes::iconId(const QString& extension) {
+    const QStringList order = videoExtensions() + pictureExtensions() + QStringList{playlistExtensions().first()};
+    const int index = order.indexOf(extension.toLower());
+    return index < 0 ? 0 : 101 + index;  // as in res/filetypes.rc
+}
+
 bool FileTypes::isDefault(const QString& extension) {
     wchar_t id[260] = {};
     DWORD size = 260;
@@ -43,9 +52,8 @@ bool FileTypes::isDefault(const QString& extension) {
     if (AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_PROGID, dotted.c_str(), nullptr, id, &size) != S_OK) return false;
     const QString found = QString::fromWCharArray(id);
     // The second form is what Windows writes after "Open with, always".
-    for (const QString& ours : {progId, listId, QStringLiteral("Applications\\WallPlayer.exe")})
-        if (found.compare(ours, Qt::CaseInsensitive) == 0) return true;
-    return false;
+    return found.startsWith(QStringLiteral("WallPlayer."), Qt::CaseInsensitive) ||
+           found.compare(QStringLiteral("Applications\\WallPlayer.exe"), Qt::CaseInsensitive) == 0;
 }
 
 void FileTypes::registerPlayer(const QString& exe, const QStringList& types, const QString& root) {
@@ -61,16 +69,21 @@ void FileTypes::registerPlayer(const QString& exe, const QStringList& types, con
         reg.setValue("WallPlayer/Capabilities/ApplicationName", "WallPlayer");
         reg.setValue("WallPlayer/Capabilities/ApplicationDescription", "Video player for projectors");
         const QString own = playlistExtensions().first();
+        const auto icon = [&program](const QString& e) { return program + ",-" + QString::number(iconId(e)); };
         for (const QString& e : videoExtensions() + pictureExtensions()) {
             if (!types.contains(e)) continue;
+            const QString id = typeId(e);
+            reg.setValue("Classes/" + id + "/.", videoExtensions().contains(e) ? "Video (WallPlayer)" : "Picture (WallPlayer)");
+            reg.setValue("Classes/" + id + "/DefaultIcon/.", icon(e));
+            reg.setValue("Classes/" + id + "/shell/open/command/.", open);
             reg.setValue(application + "/SupportedTypes/." + e, "");
-            reg.setValue("Classes/." + e + "/OpenWithProgids/" + progId, "");
-            reg.setValue("WallPlayer/Capabilities/FileAssociations/." + e, progId);
+            reg.setValue("Classes/." + e + "/OpenWithProgids/" + id, "");
+            reg.setValue("WallPlayer/Capabilities/FileAssociations/." + e, id);
         }
         // The playlist format belongs to this program, so it is claimed outright.
         if (types.contains(own)) {
             reg.setValue("Classes/" + listId + "/.", "WallPlayer playlist");
-            reg.setValue("Classes/" + listId + "/DefaultIcon/.", program + ",0");
+            reg.setValue("Classes/" + listId + "/DefaultIcon/.", icon(own));
             reg.setValue("Classes/" + listId + "/shell/open/command/.", open);
             reg.setValue("Classes/." + own + "/.", listId);
             reg.setValue(application + "/SupportedTypes/." + own, "");
@@ -95,7 +108,11 @@ void FileTypes::unregisterPlayer(const QString& root) {
         reg.remove("Classes/" + listId);
         reg.remove("Classes/." + playlistExtensions().first());
         // Only our own entry: the extension keys belong to everybody.
-        for (const QString& e : videoExtensions() + pictureExtensions()) reg.remove("Classes/." + e + "/OpenWithProgids/" + progId);
+        for (const QString& e : videoExtensions() + pictureExtensions()) {
+            reg.remove("Classes/" + typeId(e));
+            reg.remove("Classes/." + e + "/OpenWithProgids/" + typeId(e));
+            reg.remove("Classes/." + e + "/OpenWithProgids/" + progId);
+        }
         reg.remove("WallPlayer/Capabilities");
         reg.remove("RegisteredApplications/WallPlayer");
     }

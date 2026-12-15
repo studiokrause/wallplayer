@@ -40,4 +40,6 @@ Direct3D 11 into textures, one HLSL shader for geometry and colour.
 - Each player has its own Direct3D device and thread (`SourceRenderer`); frames reach the output device as
   shared textures with a keyed mutex. On one shared device a seek or a file change stalled the picture.
 - A media file given to the program is not looked up on the GUI thread: an unreachable share would freeze it.
+- File icons come from `scripts/file-icons.py` (`res/filetypes/`, `res/filetypes.rc`); run it again after
+  changing the extension lists in `src/core/FileTypes.cpp`, their order gives the resource ids.
 - `tests/paths_test.cpp` writes the registration under `HKCU\Software\WallPlayer-selftest` only.

@@ -63,6 +63,10 @@ that itself). The line above the button says which types Windows opens with Wall
 `WallPlayer.exe --register` does the same registration with videos and playlists, `--unregister` removes it.
 Register again after moving the program folder.
 
+Files opened with WallPlayer get icons of their own: a sheet with the program's picture and the format written
+on it, orange for videos, green for pictures, yellow for playlists. If you chose WallPlayer as the default
+before 1.6, press "Set as default player" again and choose it once more to see them.
+
 ## Opening files
 
 "Open", the first button of the bar (**Ctrl+O**), takes videos, pictures and playlists. The chosen files are
