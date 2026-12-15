@@ -76,6 +76,8 @@ QTabBar::tab { background:#262626; color:#9d9d9d; padding:7px 18px; font-weight:
 QTabBar::tab:selected { color:#f0f0f0; border-bottom:2px solid #e8842a; }
 QSplitter::handle:vertical { background:#3b3b3b; margin:1px 0; }
 QSplitter::handle:vertical:hover { background:#e8842a; }
+QSplitter::handle:horizontal { background:#3b3b3b; margin:0 1px; }
+QSplitter::handle:horizontal:hover { background:#e8842a; }
 QScrollBar:vertical { background:#0b0b0b; width:10px; }
 QScrollBar::handle:vertical { background:#3b3b3b; min-height:30px; }
 QScrollBar::add-line, QScrollBar::sub-line { height:0; }

@@ -243,6 +243,13 @@ void PlaylistView::addFolder() {
     if (!dir.isEmpty()) core_->addPaths({dir});
 }
 
+int PlaylistView::highlighted() const {
+    const auto rows = list_->selectionModel()->selectedRows();
+    if (rows.isEmpty()) return -1;
+    const int current = list_->currentRow();
+    return current >= 0 && list_->item(current)->isSelected() ? current : rows.first().row();
+}
+
 void PlaylistView::rebuild() {
     // The checks stay with their files when the list is reordered or shortened.
     QHash<QString, int> checked;

@@ -9,7 +9,7 @@ QIcon undoIcon(bool redo);  // an arrow back, or forward
 QIcon linkIcon();  // two links of a chain, dark while the button is on
 
 enum class Icon { Play, Stop, Pause, Back, Forward, Previous, Next, Loop, Mute, Playlist, FullScreen,
-                  Hide, Monitor, Open, Close, Gear, Sliders, TestCard, Blackout };
+                  Hide, Monitor, Open, Close, Gear, Sliders, Corners, TestCard, Blackout };
 
 QPixmap iconOf(Icon icon, const QColor& color, int height);  // for places that are not a ControlButton
 
@@ -22,8 +22,9 @@ public:
     void setAccent(const QColor& color);  // invalid = normal button
     void setTint(const QColor& color) { tint_ = color; }  // colour of the button's group
     // Icons, labels and keys are never scaled: a button may only get as narrow as its texts.
-    QSize sizeHint() const override { return {std::max(82, need_), 66}; }
-    QSize minimumSizeHint() const override { return {need_, 66}; }
+    QSize sizeHint() const override { return flat_ ? QSize(flatNeed_, 42) : QSize(std::max(82, need_), 66); }
+    QSize minimumSizeHint() const override { return flat_ ? QSize(flatNeed_, 28) : QSize(need_, 66); }
+    void setFlat(bool on);  // icon, caption and key side by side, for a column of buttons
 
 protected:
     void paintEvent(QPaintEvent*) override;
@@ -34,8 +35,10 @@ private:
     Icon icon_ = Icon::Play;
     QString caption_, shortcut_;
     QColor accent_, tint_;
-    int need_ = 56;
-    bool state_ = false;
+    void paintFlat(QPainter& p, const QColor& ink, const QColor& iconInk);
+
+    int need_ = 56, flatNeed_ = 150;
+    bool state_ = false, flat_ = false;
 };
 
 // Slider with a round knob; the line in the middle of the knob marks the exact value.

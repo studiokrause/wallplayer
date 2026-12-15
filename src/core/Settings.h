@@ -42,6 +42,7 @@ struct Settings {
     QString lastFolder;     // where media came from the last time
     int controlsHeight = 520;  // colour and geometry controls on the two-screen panel
     QString defaultFolder;  // for the file windows, empty = where the last one was
+    QHash<QString, QStringList> shortcuts;  // keys that differ from the defaults, by name of the action
     bool seeThroughBar = true, seeThroughWindows = true;
     bool askOnClose = false;
     bool checkDefault = false;  // at start, ask to be the default player

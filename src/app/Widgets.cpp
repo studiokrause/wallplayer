@@ -106,6 +106,16 @@ void paintIcon(QPainter& p, Icon icon, QPointF c, const QColor& color) {
         p.drawEllipse(QPointF(-4, 0), 2.8, 2.8);
         p.drawEllipse(QPointF(2, 6), 2.8, 2.8);
         break;
+    case Icon::Corners: {  // the picture of the program's own icon: a distorted frame held by its corners
+        const QPolygonF frame{{-9, -5}, {9, -7.5}, {7, 7.5}, {-7, 5}};
+        p.setPen(QPen(color, 1.6));
+        p.setBrush(Qt::NoBrush);
+        p.drawPolygon(frame);
+        p.setPen(Qt::NoPen);
+        p.setBrush(color);
+        for (const QPointF& corner : frame) p.drawEllipse(corner, 2.6, 2.6);
+        break;
+    }
     case Icon::TestCard:
         p.setPen(QPen(color, 1.6, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
         p.setBrush(Qt::NoBrush);
@@ -258,8 +268,34 @@ void ControlButton::set(Icon icon, const QString& caption, const QString& shortc
         return int(std::ceil(QFontMetricsF(Theme::font(11, weight)).horizontalAdvance(text)));
     };
     need_ = std::max({56, wide(caption.toUpper(), QFont::Bold) + 8, wide(shortcut, QFont::DemiBold) + 18});
+    flatNeed_ = 40 + wide(caption.toUpper(), QFont::Bold) + 14 + std::max(22, wide(shortcut, QFont::DemiBold) + 12) + 8;
     updateGeometry();
     update();
+}
+
+void ControlButton::setFlat(bool on) {
+    flat_ = on;
+    setSizePolicy(QSizePolicy::Preferred, on ? QSizePolicy::Preferred : QSizePolicy::Fixed);
+    updateGeometry();
+}
+
+void ControlButton::paintFlat(QPainter& p, const QColor& ink, const QColor& iconInk) {
+    const double middle = height() / 2.0;
+    paintIcon(p, icon_, QPointF(22, middle), iconInk);
+    p.setPen(ink);
+    p.setFont(Theme::font(11, QFont::Bold));
+    p.drawText(QRect(40, 0, width() - 40, height()), Qt::AlignVCenter | Qt::AlignLeft, caption_.toUpper());
+    if (shortcut_.isEmpty()) return;
+    p.setFont(Theme::font(11, QFont::DemiBold));
+    const double wide = std::max(22.0, QFontMetricsF(p.font()).horizontalAdvance(shortcut_) + 12);
+    const QRectF key(width() - 8 - wide, middle - 8, wide, 16);
+    if (!state_) {
+        p.setPen(QPen(QColor(0x70, 0x70, 0x70), 1));
+        p.setBrush(QColor(0x12, 0x12, 0x12));
+        p.drawRoundedRect(key, 3, 3);
+        p.setPen(QColor(0xf4, 0xf4, 0xf4));
+    }
+    p.drawText(key, Qt::AlignCenter, shortcut_);
 }
 
 void ControlButton::setState(const QString& state) {
@@ -289,9 +325,14 @@ void ControlButton::paintEvent(QPaintEvent*) {
     p.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset), 3, 3);
     // The group shows as a stripe and in the icon; a filled button always means a state.
     const bool grouped = tint_.isValid() && !lit;
-    if (grouped && !down && !over) p.fillRect(QRectF(3, 0, width() - 6, 3), tint_);
+    if (grouped && !down && !over)
+        p.fillRect(flat_ ? QRectF(0, 3, 3, height() - 6) : QRectF(3, 0, width() - 6, 3), tint_);
     if (down) p.translate(0, 1);
     const QColor ink = lit ? QColor(0x10, 0x10, 0x10) : Theme::t1;
+    if (flat_) {
+        paintFlat(p, ink, grouped ? tint_.lighter(115) : ink);
+        return;
+    }
     paintIcon(p, icon_, QPointF(width() / 2.0, 17), grouped ? tint_.lighter(115) : ink);
     p.setPen(ink);
     // Long translations get a smaller font instead of being cut.

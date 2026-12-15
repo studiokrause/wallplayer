@@ -43,6 +43,7 @@ protected:
 private:
     bool key(class QKeyEvent* e);
     void perform(Action action);
+    PlaylistView* shownList() const;  // the playlist on the screen, if there is one
     void place();
     QRect area() const;  // of the picture on its monitor
     void moveTo(int screen);  // the person picked a monitor
@@ -54,7 +55,8 @@ private:
     // A frameless window on the video; with a title it gets a header to drag it by.
     QWidget* overlay(QWidget* content, const QString& title = {}, const QString& key = {},
                      std::function<void()> closed = {});  // with it, an X in the header
-    void put(QWidget* window, const QString& key, QRect usual);  // where the person left it, or usual
+    bool floating() const;  // the panel leaves colour and geometry to the window used over the picture
+    void put(QWidget* window, const QString& key, QRect usual, const QRect& s);  // where the person left it, or usual
     void shade();  // the bar fades while the mouse is elsewhere
     void uncover(bool on);  // nothing over the picture while a corner is dragged
 
@@ -63,9 +65,11 @@ private:
     Thumbnailer* thumbs_ = nullptr;
     QPointer<QScreen> output_;  // a monitor can be unplugged
     QWidget *bar_ = nullptr, *playlist_ = nullptr, *adjust_ = nullptr, *prompt_ = nullptr, *settings_ = nullptr;
+    PlaylistView* list_ = nullptr;  // over the video; the panel has its own
     AdjustPanel* adjustPanel_ = nullptr;
     PanelWindow* panel_ = nullptr;
     class ControlBar* controls_ = nullptr;
+    class SettingsPanel* settingsPanel_ = nullptr;
     QSize simulated_;
     QList<QWidget*> covered_;  // hidden for the time of a drag
     bool offscreen_ = false, fullScreen_ = true;

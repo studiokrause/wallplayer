@@ -13,8 +13,10 @@
 
 namespace {
 constexpr int kWidth = 160, kHeight = 90;
+constexpr int kPatience = 8000;  // milliseconds for one picture
 
-Thumbnailer::Item grab(const QString& file) {
+// late: no answer in time, as on a busy computer; it says nothing about the file.
+Thumbnailer::Item grab(const QString& file, bool* late) {
     Thumbnailer::Item item;
     item.failed = true;
     mpv_handle* mpv = mpv_create();
@@ -35,7 +37,7 @@ Thumbnailer::Item grab(const QString& file) {
         QElapsedTimer timer;
         timer.start();
         bool loaded = false, ended = false;
-        while (!ended && item.failed && timer.elapsed() < 8000) {
+        while (!ended && item.failed && timer.elapsed() < kPatience) {
             const mpv_event* e = mpv_wait_event(mpv, 0.02);
             if (e->event_id == MPV_EVENT_PLAYBACK_RESTART) loaded = true;
             if (e->event_id == MPV_EVENT_END_FILE) ended = true;
@@ -53,6 +55,7 @@ Thumbnailer::Item grab(const QString& file) {
             double seconds = 0;
             if (mpv_get_property(mpv, "duration", MPV_FORMAT_DOUBLE, &seconds) >= 0) item.seconds = seconds;
         }
+        *late = item.failed && !ended && timer.elapsed() >= kPatience;
     }
     if (render) mpv_render_context_free(render);
     mpv_terminate_destroy(mpv);
@@ -95,6 +98,7 @@ Thumbnailer::Item Thumbnailer::item(const QString& file) {
 }
 
 void Thumbnailer::run() {
+    QHash<QString, int> tries;
     while (true) {
         QString file;
         {
@@ -110,8 +114,17 @@ void Thumbnailer::run() {
             item.image = cached;
             item.seconds = cached.text("seconds").toDouble();
         } else {
-            item = QFileInfo::exists(file) ? grab(file) : Item{{}, 0, true};
-            if (!item.failed) {
+            bool late = false;
+            item = QFileInfo::exists(file) ? grab(file, &late) : Item{{}, 0, true};
+            if (late) {
+                if (++tries[file] < 3) {  // again, after the others
+                    QMutexLocker lock(&mutex_);
+                    queue_ << file;
+                    continue;
+                }
+                item.failed = false;  // without a picture, but not marked as broken
+            }
+            if (!item.image.isNull()) {
                 QImage save = item.image;
                 save.setText("seconds", QString::number(item.seconds));
                 save.save(cache);

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(WallPlayer VERSION 1.6.0 LANGUAGES CXX)
+project(WallPlayer VERSION 1.7.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -27,6 +27,8 @@ add_executable(WallPlayer
     src/app/SettingsPanel.cpp
     src/app/ScreensPopup.cpp
     src/core/Displays.cpp
+    src/app/Shortcuts.cpp
+    src/app/ShortcutsPage.cpp
     src/app/Shots.cpp
     src/app/SingleInstance.cpp
     src/app/Ui.cpp
@@ -64,7 +66,7 @@ target_link_libraries(geometry_test PRIVATE Qt6::Core Qt6::Test)
 target_compile_options(geometry_test PRIVATE /W4 /utf-8 /permissive-)
 add_test(NAME geometry COMMAND geometry_test)
 
-add_executable(paths_test tests/paths_test.cpp src/core/FileTypes.cpp src/core/Settings.cpp)
+add_executable(paths_test tests/paths_test.cpp src/app/Shortcuts.cpp src/core/FileTypes.cpp src/core/Settings.cpp)
 target_include_directories(paths_test PRIVATE src)
 target_link_libraries(paths_test PRIVATE Qt6::Core Qt6::Gui Qt6::Test d3d11 shlwapi)
 target_compile_definitions(paths_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)

@@ -119,6 +119,13 @@ void ScreensPopup::openAbove(const QWidget* button) {
     adjustSize();
     const QPoint top = button->mapToGlobal(QPoint(button->width() / 2, 0));
     const QRect s = button->screen()->geometry();
+    if (button->width() > button->height() * 3) {  // in a column of buttons: beside it
+        const QPoint left = button->mapToGlobal(QPoint(0, 0));
+        move(std::max(s.left() + 4, left.x() - width() - 14),
+             std::clamp(left.y(), s.top() + 4, std::max(s.top() + 4, s.bottom() - height() - 4)));
+        show();
+        return;
+    }
     move(std::clamp(top.x() - width() / 2, s.left() + 4, std::max(s.left() + 4, s.right() - width() - 4)),
          std::max(s.top() + 4, top.y() - height() - 14));
     show();

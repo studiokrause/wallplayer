@@ -12,9 +12,12 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTimer>
+#include <QTabWidget>
 #include <QVBoxLayout>
 #include <memory>
 
+#include "app/ShortcutsPage.h"
+#include "app/Theme.h"
 #include "core/FileTypes.h"
 #include "core/Lang.h"
 
@@ -30,13 +33,44 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
     setObjectName("bar");
     setAttribute(Qt::WA_StyledBackground);
     auto* column = new QVBoxLayout(this);
-    column->setContentsMargins(14, 10, 14, 12);
+    column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(8);
-
-    auto* grid = new QGridLayout;
-    grid->setHorizontalSpacing(10);
-    grid->setColumnStretch(1, 1);
-    column->addLayout(grid);
+    // Tabs and framed groups, as in the colour and geometry window.
+    auto* tabs = new QTabWidget;
+    tabs->setFocusPolicy(Qt::NoFocus);
+    column->addWidget(tabs, 1);
+    const auto page = [tabs](const char* name) {
+        auto* content = new QWidget;
+        auto* list = new QVBoxLayout(content);
+        list->setContentsMargins(14, 8, 14, 8);
+        list->setSpacing(8);
+        tabs->addTab(content, T(name));
+        return list;
+    };
+    const auto group = [](QVBoxLayout* list, const char* name) {
+        auto* box = new QGroupBox(T(name));
+        auto* rows = new QGridLayout(box);
+        rows->setContentsMargins(10, 6, 10, 10);
+        rows->setHorizontalSpacing(10);
+        rows->setVerticalSpacing(8);
+        rows->setColumnMinimumWidth(0, 250);
+        rows->setColumnStretch(1, 1);
+        list->addWidget(box);
+        return rows;
+    };
+    auto* general = page("General");
+    auto* grid = group(general, "Program");
+    const auto option = [this](QGridLayout* rows, const char* text, bool Settings::* value, bool look) {
+        auto* box = new QCheckBox(T(text));
+        box->setFocusPolicy(Qt::NoFocus);
+        box->setChecked(core_->settings().*value);
+        rows->addWidget(box, rows->rowCount(), 0, 1, 2);
+        connect(box, &QCheckBox::clicked, this, [this, value, look](bool on) {
+            core_->settings().*value = on;
+            core_->saveLater();
+            if (look && lookChanged) lookChanged();
+        });
+    };
 
     auto* language = new QComboBox;
     for (const Lang::Info& info : Lang::available()) language->addItem(QString::fromUtf8(info.name), info.code);
@@ -51,17 +85,27 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
         if (languageChanged) languageChanged();
     });
 
+    option(grid, "Ask before closing", &Settings::askOnClose, false);
+    auto* looks = group(general, "Look");
+    option(looks, "See-through control bar", &Settings::seeThroughBar, true);
+    option(looks, "See-through windows", &Settings::seeThroughWindows, true);
+    general->addStretch();
+
+    auto* playback = page("Playback");
+    auto* monitors = page("Screens and guides");
+    grid = group(monitors, "Screens");
     auto* second = new QComboBox;
     second->addItems({T("Ask"), T("Move the picture there"), T("Stay on this screen")});
     second->setCurrentIndex(static_cast<int>(core_->settings().secondScreen));
     second->setFocusPolicy(Qt::NoFocus);
-    grid->addWidget(new QLabel(T("When a second screen is found")), 1, 0);
-    grid->addWidget(second, 1, 1);
+    grid->addWidget(new QLabel(T("When a second screen is found")), 0, 0);
+    grid->addWidget(second, 0, 1);
     connect(second, &QComboBox::activated, this, [this](int i) {
         core_->settings().secondScreen = static_cast<Settings::SecondScreen>(i);
         core_->saveLater();
     });
 
+    grid = group(playback, "While playing");
     auto* seconds = new QSpinBox;
     seconds->setRange(1, 3600);
     seconds->setSuffix(QStringLiteral(" s"));
@@ -69,8 +113,8 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
     seconds->setFocusPolicy(Qt::ClickFocus);
     seconds->setKeyboardTracking(false);
     seconds->setButtonSymbols(QAbstractSpinBox::NoButtons);
-    grid->addWidget(new QLabel(T("A picture stays on screen for")), 2, 0);
-    grid->addWidget(seconds, 2, 1);
+    grid->addWidget(new QLabel(T("A picture stays on screen for")), 0, 0);
+    grid->addWidget(seconds, 0, 1);
     connect(seconds, &QSpinBox::valueChanged, this, [this](int v) { core_->setPictureSeconds(v); });
 
     auto* warning = new QSpinBox;
@@ -82,26 +126,28 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
     warning->setKeyboardTracking(false);
     warning->setButtonSymbols(QAbstractSpinBox::NoButtons);
     warning->setToolTip(T("In the playlist and on the position bar. The Out point counts as the end."));
-    grid->addWidget(new QLabel(T("The progress bar turns red before the end by")), 3, 0);
-    grid->addWidget(warning, 3, 1);
+    grid->addWidget(new QLabel(T("The progress bar turns red before the end by")), 1, 0);
+    grid->addWidget(warning, 1, 1);
     connect(warning, &QSpinBox::valueChanged, this, [this](int v) {
         core_->settings().endWarning = v;
         core_->saveLater();
     });
 
+    grid = group(monitors, "Guides");
     auto* line = new QSpinBox;
     line->setRange(1, 10);
     line->setSuffix(QStringLiteral(" px"));
     line->setValue(core_->settings().crosshairWidth);
     line->setFocusPolicy(Qt::ClickFocus);
-    grid->addWidget(new QLabel(T("Guide line width")), 4, 0);
-    grid->addWidget(line, 4, 1);
+    line->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    grid->addWidget(new QLabel(T("Guide line width")), 1, 0);
+    grid->addWidget(line, 1, 1);
     connect(line, &QSpinBox::valueChanged, this, [this](int v) { core_->setCrosshairWidth(v); });
 
     auto* guides = new QCheckBox(T("Show guides"));
     guides->setFocusPolicy(Qt::NoFocus);
     guides->setChecked(core_->settings().crosshair);
-    grid->addWidget(guides, 5, 0, 1, 2);
+    grid->addWidget(guides, 0, 0, 1, 2);
     connect(guides, &QCheckBox::clicked, this, [this](bool on) { core_->setCrosshair(on); });
     connect(core_, &AppCore::pictureChanged, guides, [this, guides] { guides->setChecked(core_->settings().crosshair); });
 
@@ -152,9 +198,13 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
         grid->addWidget(new QLabel(T(name)), row, 0);
         grid->addLayout(line, row, 1);
     };
-    colours("Colour of the dragged corner", false, 6);
-    colours("Colour of the picture corners", true, 7);
+    colours("Colour of the dragged corner", false, 2);
+    colours("Colour of the picture corners", true, 3);
+    monitors->addStretch();
 
+
+    grid = group(playback, "Files");
+    playback->addStretch();
     auto* folder = new QLabel;
     folder->setObjectName("dim");
     folder->setMinimumWidth(10);
@@ -176,8 +226,8 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
     pick->addWidget(folder, 1);
     pick->addWidget(browse);
     pick->addWidget(clear);
-    grid->addWidget(new QLabel(T("Default folder for media files")), 8, 0);
-    grid->addLayout(pick, 8, 1);
+    grid->addWidget(new QLabel(T("Default folder for media files")), 0, 0);
+    grid->addLayout(pick, 1, 0, 1, 2);
     connect(browse, &QPushButton::clicked, this, [this, showFolder] {
         const QString dir = QFileDialog::getExistingDirectory(this, {}, core_->fileFolder());
         if (dir.isEmpty()) return;
@@ -191,24 +241,9 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
         showFolder();
     });
 
-    const auto option = [this, column](const char* text, bool Settings::* value, bool look) {
-        auto* box = new QCheckBox(T(text));
-        box->setFocusPolicy(Qt::NoFocus);
-        box->setChecked(core_->settings().*value);
-        column->addWidget(box);
-        connect(box, &QCheckBox::clicked, this, [this, value, look](bool on) {
-            core_->settings().*value = on;
-            core_->saveLater();
-            if (look && lookChanged) lookChanged();
-        });
-    };
-    option("See-through control bar", &Settings::seeThroughBar, true);
-    option("See-through windows", &Settings::seeThroughWindows, true);
-    option("Ask before closing", &Settings::askOnClose, false);
-    option("At start, check whether WallPlayer is the default app for playing video files", &Settings::checkDefault, false);
-
     // The types WallPlayer is offered for.
-    auto* types = new QGroupBox(T("File types"));
+    auto* formats = page("File types");
+    auto* types = new QGroupBox(T("Open with WallPlayer"));
     types->setToolTip(T("Tick the types WallPlayer should be offered for"));
     auto* inside = new QVBoxLayout(types);
     inside->setContentsMargins(10, 4, 10, 8);
@@ -239,19 +274,27 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
     family("Videos", FileTypes::videoExtensions());
     family("Pictures", FileTypes::pictureExtensions());
     family("Playlists", {FileTypes::playlistExtensions().first()});
-    column->addWidget(types);
+    formats->addWidget(types);
 
+    auto* standard = group(formats, "Default player");
+    formats->addStretch();
     status_ = new QLabel;
     status_->setWordWrap(true);
-    column->addWidget(status_);
+    status_->setMinimumHeight(34);
+    standard->addWidget(status_, 0, 0, 1, 2);
     auto* choose = button(T("Set as default player"));
     choose->setToolTip(T("Registers WallPlayer and opens Windows settings, where you choose it"));
-    column->addWidget(choose);
+    standard->addWidget(choose, 1, 0, 1, 2);
+    option(standard, "At start, check whether WallPlayer is the default app for playing video files", &Settings::checkDefault, false);
     connect(choose, &QPushButton::clicked, this, [this] {
         if (chooseDefault) chooseDefault();
     });
 
+    keys_ = new ShortcutsPage(core_);
+    tabs->addTab(keys_, T("Shortcuts"));
+
     auto* foot = new QHBoxLayout;
+    foot->setContentsMargins(14, 0, 14, 12);
     column->addLayout(foot);
     auto* version = new QLabel(QStringLiteral("WallPlayer " APP_VERSION " by studio.krause"));
     version->setObjectName("dim");
@@ -271,6 +314,8 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
     timer->start(1500);
     showDefault();
 }
+
+bool SettingsPanel::capture(const QKeyEvent& e) { return keys_->capture(e); }
 
 void SettingsPanel::showDefault() {
     QStringList ours;

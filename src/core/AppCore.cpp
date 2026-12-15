@@ -40,17 +40,27 @@ void AppCore::saveNow() {
     settings_.save();
 }
 
+void AppCore::setShortcuts(const QHash<QString, QStringList>& changes) {
+    settings_.shortcuts = changes;
+    saveLater();
+    emit shortcutsChanged();
+}
+
 void AppCore::command(Action action) {
     switch (action) {
-    case Action::PlayStop:
+    case Action::PlayStop:  // the first button of the bar
+        command(engine_->playing() && !engine_->paused() ? Action::Stop : Action::PlayPause);
+        break;
+    case Action::PlayPause:
         if (!engine_->playing())
             start();
-        else if (engine_->paused())
-            engine_->setPaused(false);
-        else {
-            stopped_ = engine_->file();  // Play starts this file again
-            engine_->stop();
-        }
+        else
+            engine_->setPaused(!engine_->paused());
+        break;
+    case Action::Stop:
+        if (!engine_->playing()) break;
+        stopped_ = engine_->file();  // Play starts this file again
+        engine_->stop();
         break;
     case Action::Pause:
         if (engine_->playing()) engine_->setPaused(!engine_->paused());

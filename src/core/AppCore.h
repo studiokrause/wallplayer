@@ -9,10 +9,10 @@ class RenderThread;
 
 // Every button, shortcut and (later) remote command goes through AppCore::command().
 enum class Action {
-    PlayStop, Pause, Back, Forward, Previous, Next, Loop, VolumeUp, VolumeDown, Mute,
+    PlayStop, PlayPause, Stop, PlaySelected, Pause, Back, Forward, Previous, Next, Loop, VolumeUp, VolumeDown, Mute,
     Playlist, Colour, Geometry, FullScreen, ToggleUi, Quit, MarkIn, MarkOut, ClearMarks, 
     Monitor1, Monitor2, Monitor3, Monitor4,  // keep together: the number is counted from Monitor1
-    OpenFiles, AppSettings, Picture, TestCard, Blackout, Undo, Redo,
+    OpenFiles, AddFolder, AppSettings, TestCard, Blackout, Undo, Redo,
     Screens  // the list of monitors above its button; the bar handles it itself
 };
 
@@ -93,6 +93,7 @@ public:
     void setCrosshairColor(bool picture, const QColor& color);  // picture: of the picture corners
     void saveLater();
     void saveNow();
+    void setShortcuts(const QHash<QString, QStringList>& changes);
 
 signals:
     void changed();          // playback state, volume, loop
@@ -100,6 +101,7 @@ signals:
     void pictureChanged();
     void draggingChanged(bool on);  // a corner is held with the mouse
     void uiRequested(Action action);
+    void shortcutsChanged();
 
 private:
     void applyView();

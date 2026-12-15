@@ -24,8 +24,8 @@
 
 AdjustPanel::AdjustPanel(AppCore* core, QWidget* parent) : QTabWidget(parent), core_(core) {
     setFocusPolicy(Qt::NoFocus);
-    addTab(scrolled(colourTab()), T("Colour") + "  (C)");
-    addTab(scrolled(geometryTab()), T("Geometry") + "  (G)");
+    addTab(scrolled(colourTab()), QString());
+    addTab(scrolled(geometryTab()), QString());
     // Undo and redo, beside the tabs: they count for both.
     auto* steps = new QWidget;
     auto* row = new QHBoxLayout(steps);
@@ -38,12 +38,20 @@ AdjustPanel::AdjustPanel(AppCore* core, QWidget* parent) : QTabWidget(parent), c
         b->setFocusPolicy(Qt::NoFocus);
         b->setIcon(undoIcon(redo));
         b->setIconSize(QSize(16, 16));
-        b->setToolTip(T(redo ? "Redo" : "Undo") + "  (" + Shortcuts::label(action) + ")");
         row->addWidget(b);
         connect(b, &QPushButton::clicked, this, [this, action] { core_->command(action); });
         refreshers_.append([this, b, redo] { b->setEnabled(redo ? core_->canRedo() : core_->canUndo()); });
     }
     setCornerWidget(steps);
+    const auto names = [this, steps] {
+        setTabText(0, Shortcuts::withKey(T("Colour"), Action::Colour));
+        setTabText(1, Shortcuts::withKey(T("Geometry"), Action::Geometry));
+        const auto buttons = steps->findChildren<QPushButton*>();
+        buttons[0]->setToolTip(Shortcuts::withKey(T("Undo"), Action::Undo));
+        buttons[1]->setToolTip(Shortcuts::withKey(T("Redo"), Action::Redo));
+    };
+    connect(core_, &AppCore::shortcutsChanged, this, names);
+    names();
     connect(this, &QTabWidget::currentChanged, this, [this] {
         if (heightChanged) heightChanged();
     });

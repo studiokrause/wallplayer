@@ -17,9 +17,13 @@ public:
     std::function<void()> chooseDefault;    // register the ticked types and open Windows
     std::function<void()> closed;
 
+    // A key pressed while the shortcuts tab waits for one belongs to it.
+    bool capture(const class QKeyEvent& e);
+
 private:
     void showDefault();  // whether Windows opens the ticked types with this program
 
     AppCore* core_;
     QLabel* status_;
+    class ShortcutsPage* keys_;
 };

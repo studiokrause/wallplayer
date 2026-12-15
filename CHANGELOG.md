@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.7 - 2026-12-15
+
+- Control panel for a portrait output: the playlist, a preview almost as high as the window, and all buttons in one
+  column at the right. Colour and geometry open in a floating window that can be dragged anywhere. The layout comes by
+  itself when the output screen is portrait, also when the screen is turned while the program runs.
+- Keys after Winamp: Z previous, B next, V stop, R loop, L open files, Shift+L add a folder, Ctrl+P settings.
+  Space plays and pauses. Enter plays the file highlighted on the playlist and no longer stops.
+- Changed habits: blackout moved from B to D, loop from L to R, S does nothing.
+- Every key can be changed in the settings, two for each action. A key that is in use is taken over only when it is
+  pressed again, and one button brings the default keys back.
+- A key that is held down no longer repeats its action, except for seeking, volume, undo and redo.
+- Settings in five tabs: general, playback, screens and guides, file types, shortcuts.
+- Separate "Colour" and "Geometry" buttons on the bar in place of "Correction", also on the two-screen panel.
+- A good file is no longer shown in red on the playlist when a busy computer is late with its small picture.
+
 ## 1.6 - 2026-12-15
 
 - File icons: each registered type shows its format (MP4, MOV, JPG, LIST...) on a sheet with the program's

@@ -40,20 +40,18 @@ its own settings and can run beside the player.
 
 ## Settings
 
-The "Settings" button at the end of the bar (**Ctrl+,**) opens one window with what is set once:
+The "Settings" button at the end of the bar (**Ctrl+P**) opens one window with five tabs.
 
-- the interface language (changes at once);
-- whether the guides are shown (also "Guides" in the geometry panel);
-- what to do when a second screen is found: ask, move the picture there, stay;
-- how long a picture stays on screen;
-- the width of the guide lines, 1 to 10 pixels, and their colours: of the dragged corner (yellow at
-  first) and of the picture corners (red at first);
-- the default folder for media files (without one, the file windows open in the folder used last, shown there);
-- see-through or solid control bar and windows;
-- ask before closing;
-- check at start whether WallPlayer is the default app for video files, and ask (only when it is started
-  without a file);
-- the default player, described below.
+- **General**: the interface language (changes at once), ask before closing, see-through or solid control bar
+  and windows.
+- **Playback**: how long a picture stays on screen, when the progress bar turns red, the default folder for media
+  files (without one, the file windows open in the folder used last, shown there).
+- **Screens and guides**: what to do when a second screen is found (ask, move the picture there, stay), whether
+  the guides are shown (also "Guides" in the geometry panel), their width, 1 to 10 pixels, and their colours: of the
+  dragged corner (yellow at first) and of the picture corners (red at first).
+- **File types**: the default player, described below, and whether the program checks at start that it is the
+  default app for video files (only when it is started without a file).
+- **Shortcuts**: the keys, described under [Keys](#keys).
 
 ## Default video player
 
@@ -69,7 +67,7 @@ before 1.6, press "Set as default player" again and choose it once more to see t
 
 ## Opening files
 
-"Open", the first button of the bar (**Ctrl+O**), takes videos, pictures and playlists. The chosen files are
+"Open", the first button of the bar (**L** or **Ctrl+O**), takes videos, pictures and playlists. The chosen files are
 added to the playlist and the first of them plays; a playlist chosen on its own replaces the list.
 
 ## One screen
@@ -88,6 +86,10 @@ stays on the first one.
 The line between the preview and the colour and geometry controls can be dragged: lower controls scroll,
 and the preview gets the room. The height is remembered.
 
+When the output screen is portrait, the panel changes by itself: the playlist, a preview almost as high as the window
+with the position bar under it, and all buttons in one column at the right. **C** and **G** open colour and geometry
+in a window that can be dragged anywhere; its place is remembered. The same key, the X or **Esc** closes it.
+
 ## Choosing the monitor
 
 The "Screens" button on the bar shows which monitor has the picture. A click opens a list above it (a second click closes it), as
@@ -103,13 +105,16 @@ to the primary one.
 
 ## Keys
 
+The letters follow Winamp, except that Space plays and pauses. These are the keys at first:
+
 | Key | Action |
 |---|---|
-| Enter / S | play / stop |
-| Space | pause |
+| Space | play / pause |
+| V | stop |
+| Z / B | previous / next file (also Page Up / Page Down) |
+| Enter | play the file highlighted on the playlist; without one, play or go on |
 | Left / Right | back / forward 5 seconds |
-| Page Up / Page Down | previous / next file |
-| L | loop: list, file, off |
+| R | loop: list, file, off |
 | Up / Down | louder / quieter |
 | M | mute |
 | I | set the In point of the playing file |
@@ -120,14 +125,20 @@ to the primary one.
 | C | colour panel |
 | G | geometry panel |
 | T | test card, grid, video |
-| B | blackout |
+| D | blackout |
 | Ctrl+Z / Ctrl+Y | undo / redo colour and geometry |
-| F | full screen or a window (also in the "Screens" list) |
-| Ctrl+O | open files |
-| Ctrl+, | settings |
+| F / F11 | full screen or a window (also in the "Screens" list) |
+| L / Ctrl+O | open files |
+| Shift+L | add a folder |
+| Ctrl+P / Ctrl+, | settings |
 | Ctrl+1 … Ctrl+4 | move the picture to that monitor |
 | Tab | show or hide the controls |
 | Alt+F4 / Ctrl+Q | close the program (also the "Close" button) |
+
+To change a key, open the "Shortcuts" tab of the settings, click the key and press the new one. Every action can have
+two. **Delete** leaves the action without that key, **Esc** changes nothing. If another action has the key, the
+program says which; press it again to take it over. "Default keys" brings all of them back. The buttons always show
+the keys that work now. Esc, Ins, Shift+Ins and Delete cannot be changed.
 
 ## Playlist
 
@@ -201,7 +212,7 @@ as the darkest ones stay visible, and lower the white point only as long as the 
 
 ## Blackout
 
-"Blackout" (**B**) fades the output to black in half a second, and back. Playback and sound go on.
+"Blackout" (**D**) fades the output to black in half a second, and back. Playback and sound go on.
 
 ## Where settings are kept
 

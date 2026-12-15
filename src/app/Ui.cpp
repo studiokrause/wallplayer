@@ -93,7 +93,10 @@ QWidget* Ui::overlay(QWidget* content, const QString& title, const QString& key,
     if (!title.isEmpty()) {
         layout->addWidget(new Header(title, [this, key](QPoint at) {
             if (key.isEmpty() || !output_) return;
-            core_->settings().windows.insert(key, at - output_->geometry().topLeft());
+            // Beside the panel the window has a place of its own.
+            const bool panel = dual();
+            const QPoint corner = panel ? panel_->screen()->geometry().topLeft() : output_->geometry().topLeft();
+            core_->settings().windows.insert(panel ? key + "Panel" : key, at - corner);
             core_->saveLater();
         }, std::move(closed)));
     }
@@ -109,13 +112,14 @@ void Ui::build() {
     bar_ = overlay(controls_);
     controls_->rowsChanged = [this] { place(); };
     bar_->installEventFilter(this);
-    auto* list = new PlaylistView(core_, thumbs_);
-    playlist_ = overlay(list, T("Playlist"), "playlist", [this] { showPlaylist(false); });
+    list_ = new PlaylistView(core_, thumbs_);
+    playlist_ = overlay(list_, T("Playlist"), "playlist", [this] { showPlaylist(false); });
     adjustPanel_ = new AdjustPanel(core_);
     adjustPanel_->heightChanged = [this] { place(); };
     adjust_ = overlay(adjustPanel_, T("Picture settings"), "picture", [this] { showAdjust(false, false); });
     auto* settings = new SettingsPanel(core_);
-    settings_ = overlay(settings, T("Settings"));
+    settingsPanel_ = settings;
+    settings_ = overlay(settings, T("Settings"), {}, [this] { showSettings(false); });
     settings->closed = [this] { showSettings(false); };
     settings->lookChanged = [this] { applyLook(); };
     settings->chooseDefault = [this] { chooseDefaultPlayer(); };
@@ -128,6 +132,7 @@ void Ui::attach(AppCore* core, Thumbnailer* thumbs) {
     core_ = core;
     thumbs_ = thumbs;
     video_->attach(core);
+    Shortcuts::load(core_->settings().shortcuts);
     build();
     connect(core_, &AppCore::uiRequested, this, [this](Action a) { perform(a); });
     connect(core_, &AppCore::draggingChanged, this, [this](bool on) { uncover(on); });
@@ -161,6 +166,7 @@ void Ui::setOutput(QScreen* screen) {
         for (QWidget* w : {bar_, playlist_, adjust_, settings_}) w->hide();
         forcePanel();
     } else if (panel_) {
+        adjust_->hide();
         panel_->hide();
         core_->renderer()->setPreview(false);
     }
@@ -176,24 +182,25 @@ void Ui::moveTo(int number) {
     core_->saveLater();
     if (prompt_) prompt_->hide();
     if (screen == output_) return;
-    const bool geometry = core_->keystone();
+    const bool geometry = core_->keystone(), tab = dual() && !floating() && panel_->geometryShown();
     core_->setKeystone(false);  // the corners belong to the monitor that is being left
     setOutput(screen);
     // Without the panel the buttons live in the bar over the picture.
     if (!dual()) showBar(true);
     // Corner editing that was open goes on, now on the new monitor.
-    if (dual())
-        panel_->showAdjust(geometry || panel_->geometryShown());
-    else if (geometry)
-        showAdjust(true, true);
+    if (geometry || tab) QTimer::singleShot(50, this, [this] { showAdjust(true, true); });
 }
 
 void Ui::forcePanel() {
     if (!panel_) {
         panel_ = new PanelWindow(core_, thumbs_);
         if (offscreen_) panel_->setAttribute(Qt::WA_DontShowOnScreen);
+        panel_->layoutChanged = [this] {  // docked or floating: start with the window closed
+            adjust_->hide();
+            core_->setKeystone(false);
+        };
     }
-    panel_->setOutput(output_);
+    panel_->setOutput(output_, simulated_);
     core_->renderer()->setPreview(true);
     if (offscreen_) {
         panel_->show();
@@ -221,15 +228,23 @@ void Ui::place() {
     const int barHeight = controls_->sizeHint().height();
     bar_->setGeometry(s.left(), s.bottom() + 1 - barHeight, s.width(), barHeight);
     const int top = s.top() + 24, height = s.height() - barHeight - 48;
-    put(playlist_, "playlist", {s.right() + 1 - PlaylistView::usualWidth - 24, top, PlaylistView::usualWidth, height});
+    put(playlist_, "playlist", {s.right() + 1 - PlaylistView::usualWidth - 24, top, PlaylistView::usualWidth, height}, s);
     // As tall as the open tab needs. The top stays in place when the tab changes.
-    const int full = std::min(590, height), wanted = adjustPanel_->wantedHeight() + adjust_->layout()->itemAt(0)->sizeHint().height();
-    put(adjust_, "picture", {s.left() + 24, top + height - full, 640, std::min(wanted, full)});
+    const int wanted = adjustPanel_->wantedHeight() + adjust_->layout()->itemAt(0)->sizeHint().height();
+    if (floating()) {
+        const QRect room = panel_->room();
+        put(adjust_, "picturePanel", {room.left() + 12, room.top() + 12, std::min(640, std::max(560, room.width() - 24)),
+                                      std::min(wanted, room.height() - 24)}, panel_->screen()->geometry());
+        return;
+    }
+    const int full = std::min(590, height);
+    put(adjust_, "picture", {s.left() + 24, top + height - full, 640, std::min(wanted, full)}, s);
     shade();
 }
 
-void Ui::put(QWidget* window, const QString& key, QRect usual) {
-    const QRect s = area();
+bool Ui::floating() const { return dual() && panel_->floating(); }
+
+void Ui::put(QWidget* window, const QString& key, QRect usual, const QRect& s) {
     const auto& moved = core_->settings().windows;
     if (const auto it = moved.constFind(key); it != moved.constEnd()) {
         usual.moveTo(s.topLeft() + *it);
@@ -247,7 +262,7 @@ void Ui::shade() {
 
 // The windows lie on the picture that is being fitted to the wall. The panel on another monitor stays.
 void Ui::uncover(bool on) {
-    if (on) {
+    if (on && !dual()) {
         covered_ = visibleWindows();
         for (QWidget* w : covered_) w->hide();
         QToolTip::hideText();
@@ -277,7 +292,8 @@ void Ui::retranslate() {
     if (panel) forcePanel();
     if (bar) showBar(true);
     if (list) showPlaylist(true);
-    if (adjust) showAdjust(true, geometry);
+    // The panel has its measures only after it is laid out.
+    if (adjust) QTimer::singleShot(panel ? 50 : 0, this, [this, geometry] { showAdjust(true, geometry); });
     if (settings) showSettings(true);
 }
 
@@ -351,6 +367,16 @@ void Ui::showPlaylist(bool on) {
 }
 
 void Ui::showAdjust(bool on, bool geometry) {
+    if (dual() && !floating()) {  // its tabs are always open there
+        panel_->showAdjust(on && geometry);
+        return;
+    }
+    // Over the full screen picture it stays on top; beside the panel it goes with the panel.
+    if (const bool top = !dual(); adjust_->windowFlags().testFlag(Qt::WindowStaysOnTopHint) != top) {
+        adjust_->setWindowFlag(Qt::WindowStaysOnTopHint, top);
+        adjust_->winId();
+        adjust_->windowHandle()->setTransientParent(top ? nullptr : panel_->windowHandle());
+    }
     place();
     if (on) geometry ? adjustPanel_->showGeometry() : adjustPanel_->showColour();
     adjust_->setVisible(on);
@@ -374,17 +400,30 @@ void Ui::perform(Action action) {
     case Action::Colour:
     case Action::Geometry: {
         const bool geometry = action == Action::Geometry;
-        if (dual()) {
+        if (dual() && !floating()) {
             panel_->showAdjust(geometry && !core_->keystone());
             break;
         }
-        if (!bar_->isVisible()) showBar(true);
+        if (!dual() && !bar_->isVisible()) showBar(true);
         const bool open = adjust_->isVisible() && adjustPanel_->currentIndex() == (geometry ? 1 : 0);
         showAdjust(!open, geometry);
         break;
     }
-    case Action::Picture:  // the tab that was open last
-        if (!dual()) perform(adjustPanel_->currentIndex() == 1 ? Action::Geometry : Action::Colour);
+    case Action::PlaySelected: {  // never stops or restarts what is on the screen
+        const PlaylistView* list = shownList();
+        const int row = list ? list->highlighted() : -1;
+        if (row >= 0 && (!core_->engine()->playing() || row != core_->engine()->index()))
+            core_->playIndex(row);
+        else if (!core_->engine()->playing() || core_->engine()->paused())
+            core_->command(Action::PlayPause);
+        break;
+    }
+    case Action::AddFolder:
+        if (!dual()) {
+            if (!bar_->isVisible()) showBar(true);
+            showPlaylist(true);
+        }
+        if (PlaylistView* list = shownList()) list->addFolder();
         break;
     case Action::FullScreen:
         if (dual()) break;  // the projector stays full screen
@@ -413,8 +452,8 @@ void Ui::perform(Action action) {
 bool Ui::key(QKeyEvent* e) {
     if (e->key() == Qt::Key_Escape) {  // closes panels, then the bar; never leaves full screen
         if (settings_->isVisible()) showSettings(false);
-        else if (dual()) panel_->showAdjust(false);
         else if (adjust_->isVisible()) showAdjust(false, false);
+        else if (dual()) panel_->showAdjust(false);
         else if (playlist_->isVisible()) showPlaylist(false);
         else if (bar_->isVisible()) showBar(false);
         return true;
@@ -432,23 +471,26 @@ bool Ui::key(QKeyEvent* e) {
     }
     // Ins and Shift+Ins add files or a folder while a playlist is on the screen.
     if (e->key() == Qt::Key_Insert && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
-        for (QWidget* window : {playlist_, static_cast<QWidget*>(panel_)}) {
-            if (!window || !window->isVisible()) continue;
-            for (QWidget* w : window->findChildren<QWidget*>()) {
-                if (auto* list = dynamic_cast<PlaylistView*>(w)) {
-                    e->modifiers() & Qt::ShiftModifier ? list->addFolder() : list->addFiles();
-                    return true;
-                }
-            }
-        }
-    }
-    const QKeySequence pressed(e->keyCombination().toCombined() & ~int(Qt::KeypadModifier));
-    for (const Shortcuts::Entry& s : Shortcuts::all())
-        if (s.key == pressed) {
-            core_->command(s.action);
+        if (PlaylistView* list = shownList()) {
+            e->modifiers() & Qt::ShiftModifier ? list->addFolder() : list->addFiles();
             return true;
         }
-    return false;
+    }
+    const Shortcuts::Entry* shortcut = Shortcuts::find(Shortcuts::pressed(*e));
+    if (!shortcut) return false;
+    // A key that is held down moves through the file or the volume; it does not skip files or flicker.
+    switch (shortcut->action) {
+    case Action::Back: case Action::Forward: case Action::VolumeUp: case Action::VolumeDown: case Action::Undo: case Action::Redo: break;
+    default:
+        if (e->isAutoRepeat()) return true;
+    }
+    core_->command(shortcut->action);
+    return true;
+}
+
+PlaylistView* Ui::shownList() const {
+    if (dual()) return panel_->playlist();
+    return playlist_->isVisible() ? list_ : nullptr;
 }
 
 bool Ui::eventFilter(QObject* watched, QEvent* event) {
@@ -465,6 +507,7 @@ bool Ui::eventFilter(QObject* watched, QEvent* event) {
     // Widgets and the video window only; dialogs keep their own keys.
     if (!watched->isWidgetType() && watched != video_) return false;
     if (QApplication::activeModalWidget()) return false;
+    if (settings_->isVisible() && settingsPanel_->capture(*static_cast<QKeyEvent*>(event))) return true;
     // An open list (the monitors, a combo box) closes on Esc by itself; the windows behind it stay.
     if (QApplication::activePopupWidget() && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) return false;
     auto* e = static_cast<QKeyEvent*>(event);

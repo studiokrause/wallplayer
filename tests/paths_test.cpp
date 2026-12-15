@@ -3,6 +3,9 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <QKeyEvent>
+
+#include "app/Shortcuts.h"
 #include "core/FileTypes.h"
 #include "core/Settings.h"
 
@@ -52,6 +55,48 @@ private slots:
         QVERIFY(!read.geometryPresets[1].links);  // as in a file of an older version
         QCOMPARE(read.colourPresets.size(), 1);
         QVERIFY(read.colourPresets[0].picture == dusk.picture);
+    }
+
+    void shortcutsAreUniqueAndChangeable() {
+        using namespace Shortcuts;
+        reset();
+        QSet<QString> seen, ids;
+        for (const Section& section : sections())
+            for (const Entry& e : section.entries) {
+                QVERIFY(!ids.contains(e.id));
+                ids << e.id;
+                QVERIFY(e.defaults.size() <= perAction);
+                for (const QKeySequence& key : e.defaults) {
+                    QVERIFY2(!seen.contains(key.toString()) && !reserved(key), qPrintable(key.toString()));
+                    seen << key.toString();
+                }
+            }
+        QVERIFY(changes().isEmpty());
+        QCOMPARE(find(QKeySequence(Qt::Key_Space))->action, Action::PlayPause);
+        QCOMPARE(find(pressed(QKeyEvent(QEvent::KeyPress, Qt::Key_Enter, Qt::KeypadModifier)))->action, Action::PlaySelected);
+        // Taking a key over leaves its former action without it.
+        set(Action::Blackout, 0, QKeySequence(Qt::Key_B));
+        QCOMPARE(find(QKeySequence(Qt::Key_B))->action, Action::Blackout);
+        QCOMPARE(keys(Action::Next), QList<QKeySequence>{Qt::Key_PageDown});
+        set(Action::Mute, 0, {});
+        QVERIFY(keys(Action::Mute).isEmpty());
+        const Changes kept = changes();
+        QCOMPARE(kept.size(), 3);
+
+        QTemporaryDir dir;
+        qputenv("WALLPLAYER_PROFILE", dir.path().toUtf8());
+        Settings s;
+        s.shortcuts = kept;
+        s.save();
+        Settings read;
+        read.load();
+        qunsetenv("WALLPLAYER_PROFILE");
+        reset();
+        load(read.shortcuts);
+        QCOMPARE(changes(), kept);
+        reset();
+        QCOMPARE(text(QKeySequence(Qt::Key_Return)), QString("Enter"));
+        QCOMPARE(text(QKeySequence(Qt::Key_PageDown)), QString("PgDn"));
     }
 
     // Writes under a key of its own, never into the real associations.

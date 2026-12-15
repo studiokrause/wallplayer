@@ -44,7 +44,7 @@ the other one.
   gamma, contrast, saturation, choice of scaling filters, 2× supersampling. Every slider has its own reset, orange while it is in use, and moves ten times
   finer with the right mouse button. **Undo** (Ctrl+Z) and named **presets** for colour and for geometry.
 - **Test card** (T): a grid for the geometry and a colour chart for black, white and colours, both passing
-  through the geometry and colour settings. **Blackout** (B) fades the picture to black and back.
+  through the geometry and colour settings. **Blackout** (D) fades the picture to black and back.
 - **Screens**: a "Screens" button lists the monitors and moves the picture there; it also ends a duplicated
   desktop. With a second screen the picture goes there and the control panel stays on the first one.
 - **Playlist**: thumbnails, the progress of the file on screen turning red before its end, drag and drop, group operations with checkboxes, `.vwplaylist` files.

@@ -94,6 +94,12 @@ void Settings::load() {
     defaultFolder = o.value("defaultFolder").toString();
     lastFolder = o.value("lastFolder").toString();
     controlsHeight = std::clamp(o.value("controlsHeight").toInt(controlsHeight), 130, 2000);
+    const QJsonObject keys = o.value("shortcuts").toObject();
+    for (auto it = keys.begin(); it != keys.end(); ++it) {
+        QStringList names;
+        for (const QJsonValue& v : it.value().toArray()) names << v.toString();
+        shortcuts.insert(it.key(), names);
+    }
     seeThroughBar = o.value("seeThroughBar").toBool(seeThroughBar);
     seeThroughWindows = o.value("seeThroughWindows").toBool(seeThroughWindows);
     askOnClose = o.value("askOnClose").toBool(askOnClose);
@@ -163,7 +169,10 @@ void Settings::save() const {
         }
         return a;
     };
+    QJsonObject keys;
+    for (auto it = shortcuts.begin(); it != shortcuts.end(); ++it) keys.insert(it.key(), QJsonArray::fromStringList(*it));
     const QJsonObject o{
+        {"shortcuts", keys},
         {"colourPresets", presets(colourPresets)},
         {"geometryPresets", presets(geometryPresets)},
         {"windows", moved},

@@ -24,9 +24,16 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent)
     column->setContentsMargins(16, 8, 16, 12);
     column->setSpacing(6);
     // Position, In and Out of the current file, volume.
+    line_ = new QWidget(this);
+    line_->setObjectName("bar");
+    line_->setAttribute(Qt::WA_StyledBackground);
+    auto* lines = new QVBoxLayout(line_);
+    lines->setContentsMargins(0, 0, 0, 0);
+    lines->setSpacing(6);
+    column->addWidget(line_);
     auto* top = new QHBoxLayout;
     top->setSpacing(6);
-    column->addLayout(top);
+    lines->addLayout(top);
     const auto mark = [this](Action action) {
         auto* b = new QPushButton;
         b->setFocusPolicy(Qt::NoFocus);
@@ -109,20 +116,19 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent)
     };
     // Only what is needed during a show. Everything else has a place in the windows, and a key.
     group(QColor(0x9aa8bd), {Action::OpenFiles});
-    // The list and the correction are always open on the two-screen panel: no buttons for them there.
+    // The list is always open on the two-screen panel: no button for it there.
     QList<Action> playback{Action::PlayStop, Action::Pause, Action::Previous, Action::Back, Action::Forward,
                            Action::Next, Action::Loop};
     if (withHide) playback << Action::Playlist;
     group(QColor(0x4aa3f0), playback);
-    QList<Action> picture{Action::TestCard, Action::Blackout};
-    if (withHide) picture.prepend(Action::Picture);
-    group(QColor(0xb98be0), picture);
+    group(QColor(0xb98be0), {Action::Colour, Action::Geometry, Action::TestCard, Action::Blackout});
     group(QColor(0xdcb354), {Action::Screens});
     if (withHide) group(QColor(0x8c8c8c), {Action::ToggleUi});
     group(QColor(0xe06060), {Action::Quit});
     group(QColor(0x8c8c8c), {Action::AppSettings});
 
     connect(core_, &AppCore::changed, this, &ControlBar::refresh);
+    connect(core_, &AppCore::shortcutsChanged, this, &ControlBar::refresh);
     connect(core_, &AppCore::pictureChanged, this, &ControlBar::refresh);  // moved to another monitor
     connect(qApp, &QGuiApplication::screenAdded, this, &ControlBar::refresh);
     connect(qApp, &QGuiApplication::screenRemoved, this, &ControlBar::refresh, Qt::QueuedConnection);
@@ -130,6 +136,7 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent)
     auto* timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, [this] {
         if (!isVisible()) return;
+        if (column_) stack(line_->width() - 32);  // it is resized apart from this widget
         // Duplicating (Win+P) does not always tell the program: look once a second.
         if (++tick_ % 10 == 0) {
             if (const auto now = Displays::duplicated(); now != duplicated_) {
@@ -171,7 +178,64 @@ void ControlBar::openScreens(ControlButton* button) {
     list->openAbove(button);
 }
 
+void ControlBar::clearRows() {
+    while (QLayoutItem* old = rows_->takeAt(0)) delete old;  // the buttons stay
+}
+
+void ControlBar::setColumn(bool on) {
+    if (column_ == on) return;
+    column_ = on;
+    clearRows();
+    shape_.clear();
+    auto* column = static_cast<QVBoxLayout*>(layout());
+    column->setContentsMargins(on ? 10 : 16, 8, on ? 10 : 16, on ? 10 : 12);
+    line_->setMinimumWidth(on ? 560 : 0);  // the volume goes to a second row, see stack()
+    line_->layout()->setContentsMargins(on ? 16 : 0, on ? 8 : 0, on ? 16 : 0, on ? 8 : 0);
+    if (on) {
+        column->removeWidget(line_);
+    } else {
+        column->insertWidget(0, line_);
+        setMinimumWidth(320);
+        setMaximumWidth(QWIDGETSIZE_MAX);
+    }
+    for (const auto& [action, button] : buttons_) button->setFlat(on);
+    rows_->setSpacing(on ? 4 : 6);
+    if (on) {
+        for (int i = 0; i < groups_.size(); ++i) {
+            // Close and Settings at the bottom, away from what is pressed during a show.
+            if (i == groups_.size() - 2) rows_->addStretch(1);
+            if (i) rows_->addSpacing(6);
+            for (ControlButton* b : std::as_const(groups_[i])) rows_->addWidget(b);
+        }
+    }
+    arrange(width());
+}
+
+void ControlBar::stack(int room) {
+    // The position bar needs some length to be of use.
+    const int beside = in_->sizeHint().width() + out_->sizeHint().width() + clear_->sizeHint().width() +
+                       loudness_->sizeHint().width() + 360;
+    const bool stacked = beside > room;
+    if (stacked == stacked_) return;
+    auto* lines = static_cast<QVBoxLayout*>(line_->layout());
+    if (stacked) {
+        top_->removeWidget(loudness_);
+        lines->addWidget(loudness_, 0, Qt::AlignRight);
+    } else {
+        lines->removeWidget(loudness_);
+        top_->addWidget(loudness_);
+    }
+    stacked_ = stacked;
+}
+
 bool ControlBar::arrange(int width) {
+    if (column_) {
+        int widest = 0;
+        for (const auto& [action, button] : buttons_) widest = std::max(widest, button->sizeHint().width());
+        setFixedWidth(widest + 20);
+        stack(line_->width() - 32);
+        return false;
+    }
     constexpr int apart = 12;  // the least that keeps two groups apart
     const int room = width - 32;
     QList<int> widths;
@@ -200,24 +264,11 @@ bool ControlBar::arrange(int width) {
             used += apart + wide;
         }
     }
-    // The position bar needs some length to be of use.
-    const int beside = in_->sizeHint().width() + out_->sizeHint().width() + clear_->sizeHint().width() +
-                       loudness_->sizeHint().width() + 360;
-    const bool stacked = beside > room;
-    if (shape == shape_ && stacked == stacked_) return false;
-    if (stacked != stacked_) {
-        auto* column = static_cast<QVBoxLayout*>(layout());
-        if (stacked) {
-            top_->removeWidget(loudness_);
-            column->insertWidget(1, loudness_, 0, Qt::AlignRight);
-        } else {
-            column->removeWidget(loudness_);
-            top_->addWidget(loudness_);
-        }
-        stacked_ = stacked;
-    }
+    const bool was = stacked_;
+    stack(room);
+    if (shape == shape_ && stacked_ == was) return false;
     shape_ = shape;
-    while (QLayoutItem* old = rows_->takeAt(0)) delete old;  // the buttons stay
+    clearRows();
     int next = 0;
     for (int count : shape) {
         auto* row = new QHBoxLayout;
@@ -282,7 +333,8 @@ void ControlBar::refresh() {
             if (s.loop != Engine::Loop::Off) accent = Theme::orange;
             break;
         case Action::Playlist: icon = Icon::Playlist; caption = T("Playlist"); break;
-        case Action::Picture: icon = Icon::Sliders; caption = T("Correction"); break;
+        case Action::Colour: icon = Icon::Sliders; caption = T("Colour"); break;
+        case Action::Geometry: icon = Icon::Corners; caption = T("Geometry"); break;
         case Action::TestCard:
             icon = Icon::TestCard;
             caption = core_->testCard() == render::TestCard::Grid     ? T("Grid")
@@ -298,12 +350,16 @@ void ControlBar::refresh() {
         case Action::ToggleUi: icon = Icon::Hide; caption = T("Hide"); break;
         case Action::Screens:
             button->set(Icon::Monitor, T("Screens"), {});
-            button->setToolTip(T("Move the picture to another monitor (Ctrl+1 to Ctrl+4)"));
+            button->setToolTip(T("Move the picture to another monitor"));
             showState(button);
             continue;
         default: break;
         }
-        button->set(icon, caption, Shortcuts::label(action));
+        // One button plays and stops, two keys do; the pause key also plays.
+        const Action keyed = action == Action::PlayStop ? (playing && !paused ? Action::Stop : Action::PlayPause)
+                             : action == Action::Pause  ? Action::PlayPause
+                                                        : action;
+        button->set(icon, caption, Shortcuts::label(keyed));
         button->setAccent(accent);
         // Only where the caption does not say it all.
         const char* hint = nullptr;
@@ -319,10 +375,9 @@ void ControlBar::refresh() {
         case Action::Next: hint = "Next file on the list"; break;
         case Action::Loop: hint = "Click to change: the whole list, one file, no loop"; break;
         case Action::Playlist: hint = "Add, remove and reorder files"; break;
-        case Action::Picture: hint = "Colour and geometry of the picture: C and G open them directly"; break;
         case Action::TestCard: hint = "Click to change: grid, colours, back to the video"; break;
         case Action::Blackout: hint = "Fades the picture to black and back; playback and sound go on"; break;
-        case Action::ToggleUi: hint = "Hide all controls; Tab or a double click brings them back"; break;
+        case Action::ToggleUi: hint = "Hide all controls; the same key or a double click brings them back"; break;
         default: break;
         }
         button->setToolTip(hint ? T(hint) : QString());
@@ -332,7 +387,7 @@ void ControlBar::refresh() {
     fullVolume_->setEnabled(s.volume != Settings{}.volume);
     percent_->setText(QStringLiteral("%1%").arg(s.volume));
     const Trim trim = e->trim();
-    const auto text = [](const char* name, Action action) { return T(name) + "  (" + Shortcuts::label(action) + ")"; };
+    const auto text = [](const char* name, Action action) { return Shortcuts::withKey(T(name), action); };
     in_->setText(text("In point", Action::MarkIn));
     out_->setText(text("Out point", Action::MarkOut));
     clear_->setText(text("Clear In/Out", Action::ClearMarks));

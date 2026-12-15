@@ -12,6 +12,7 @@ public:
     static constexpr int usualWidth = 460;
     void addFiles();   // Ins while the list is open
     void addFolder();  // Shift+Ins
+    int highlighted() const;  // the row to play with Enter, -1 for none
 
 protected:
     void dragEnterEvent(QDragEnterEvent* e) override;

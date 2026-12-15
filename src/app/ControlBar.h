@@ -14,6 +14,10 @@ public:
     ControlBar(AppCore* core, bool withHide, QWidget* parent = nullptr);
     // Puts the button groups into as many rows as this width needs; true if that changed.
     bool arrange(int width);
+    // All buttons in one column. The position bar with the marks and the volume is then a widget of its own,
+    // line(), for another place of the window.
+    void setColumn(bool on);
+    QWidget* line() const { return line_; }
     std::function<void()> rowsChanged;
 
 protected:
@@ -21,6 +25,8 @@ protected:
 
 private:
     void refresh();
+    void stack(int room);  // the volume under the position bar where they do not fit side by side
+    void clearRows();
     void showState(ControlButton* button);  // of the "Screens" button
     void openScreens(ControlButton* button);
 
@@ -37,7 +43,8 @@ private:
     class QHBoxLayout* top_;
     QPushButton* fullVolume_;
     QWidget* loudness_;  // the volume gets a line of its own when the position bar needs the room
-    bool stacked_ = false;
+    QWidget* line_;
+    bool stacked_ = false, column_ = false;
     QList<QStringList> duplicated_;  // monitors that show the same picture
     int tick_ = 0;
     QPointer<QWidget> screens_;   // the open list of monitors
