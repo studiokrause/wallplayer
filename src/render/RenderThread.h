@@ -67,8 +67,10 @@ private:
 
     bool createDevice(QString* error);
     QImage readBack(ID3D11Texture2D* texture);
-    void drawPreview(render::Warp& warp, const Source& source, ID3D11ShaderResourceView* view,
-                     const render::ViewParams& params);
+    void drawPreview(render::Warp& warp, QSize size, ID3D11ShaderResourceView* view, render::ViewParams params);
+    // Puts the test card in the place of the picture: the same area, so it shows where the picture lands.
+    // The output and the preview keep a card each, drawn for their pixels: thin lines survive. Null = failed.
+    ID3D11ShaderResourceView* testCard(bool forPreview, QSize video, QSize screen, QSize& size, render::ViewParams& params);
     bool resizeOutput();
     bool update(Source& source);
     void frameReady();
@@ -84,6 +86,16 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Texture2D> previewTexture_;
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> previewTarget_;
     qint64 lastPreviewNs_ = 0;
+    struct Card {
+        Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view;
+        render::TestCard kind = render::TestCard::None;
+        QSize size, real;
+        QString clock;
+    };
+    std::array<Card, 2> cards_;  // of the output, of the preview
+    QString cardTime_;  // on the test card, empty while it is not shown
+    float light_ = 1;  // of the output: 0 = blackout
+    qint64 lastLightNs_ = 0;
     QSize outputSize_;
 
     QMutex mutex_;

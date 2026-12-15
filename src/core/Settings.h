@@ -4,6 +4,7 @@
 #include <QPoint>
 #include <QString>
 #include <QStringList>
+#include <optional>
 
 #include "core/Engine.h"
 #include "core/FileTypes.h"
@@ -16,6 +17,20 @@ struct Picture {
     render::Color color;
     render::Filter filter = render::Filter::Bilinear;
     bool supersample = false;
+
+    bool operator==(const Picture&) const = default;
+};
+
+// Colour or geometry kept under a name; the other half of the picture is not used.
+struct Preset {
+    QString name;
+    Picture picture;
+    // Geometry: which sliders move together. Absent in presets of older versions.
+    struct Links {
+        bool scale = true, cropSides = false, cropEnds = false;
+        bool operator==(const Links&) const = default;
+    };
+    std::optional<Links> links;
 };
 
 // Everything is kept in files in the profile folder, not in the registry:
@@ -25,12 +40,13 @@ struct Settings {
 
     QString language = "en";
     QString lastFolder;     // where media came from the last time
-    int controlsHeight = 432;  // colour and geometry controls on the two-screen panel
+    int controlsHeight = 520;  // colour and geometry controls on the two-screen panel
     QString defaultFolder;  // for the file windows, empty = where the last one was
     bool seeThroughBar = true, seeThroughWindows = true;
     bool askOnClose = false;
     bool checkDefault = false;  // at start, ask to be the default player
     int pictureSeconds = 10;
+    int endWarning = 10;  // seconds before the end of a file when its progress turns red; 0: never
     int crosshairWidth = 2;  // pixels
     QColor crosshairColor{0xff, 0xe0, 0x00};  // of the corner being moved
     QColor pictureColor{0xff, 0x1f, 0x1a};    // of the corners of the picture
@@ -43,6 +59,7 @@ struct Settings {
     bool linkScale = true;
     bool linkCropSides = false;  // left and right
     bool linkCropEnds = false;   // top and bottom
+    QList<Preset> colourPresets, geometryPresets;
     SecondScreen secondScreen = SecondScreen::Ask;
     QString outputScreen;              // screen name, empty = primary
     QHash<QString, Picture> pictures;  // by screen name

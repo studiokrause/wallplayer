@@ -4,7 +4,8 @@
 
 - Code signing of the installer and the program.
 - Reordering the list with Alt+Up / Alt+Down.
-- Test pattern for setting up a projector.
+- Masks over parts of the picture; their edges need a feather (soft edge) setting.
+- Crossfade between files, a schedule, settings per file, control from a phone.
 - A hint on the empty black screen.
 
 ## Known problems

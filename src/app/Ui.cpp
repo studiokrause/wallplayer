@@ -8,6 +8,8 @@
 #include <QUrl>
 #include <QHBoxLayout>
 #include <QKeyEvent>
+#include <QLineEdit>
+#include <QMenu>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
@@ -96,9 +98,9 @@ void Ui::build() {
     controls_->rowsChanged = [this] { place(); };
     bar_->installEventFilter(this);
     auto* list = new PlaylistView(core_, thumbs_);
-    list->hideTitle();  // the header of the window says it
     playlist_ = overlay(list, T("Playlist"), "playlist");
     adjustPanel_ = new AdjustPanel(core_);
+    adjustPanel_->heightChanged = [this] { place(); };
     adjust_ = overlay(adjustPanel_, T("Picture settings"), "picture");
     auto* settings = new SettingsPanel(core_);
     settings_ = overlay(settings, T("Settings"));
@@ -207,8 +209,10 @@ void Ui::place() {
     const int barHeight = controls_->sizeHint().height();
     bar_->setGeometry(s.left(), s.bottom() + 1 - barHeight, s.width(), barHeight);
     const int top = s.top() + 24, height = s.height() - barHeight - 48;
-    put(playlist_, "playlist", {s.right() + 1 - 400 - 24, top, 400, height});
-    put(adjust_, "picture", {s.left() + 24, s.bottom() + 1 - barHeight - 24 - 468, 640, 468});
+    put(playlist_, "playlist", {s.right() + 1 - PlaylistView::usualWidth - 24, top, PlaylistView::usualWidth, height});
+    // As tall as the open tab needs. The top stays in place when the tab changes.
+    const int full = std::min(590, height), wanted = adjustPanel_->wantedHeight() + adjust_->layout()->itemAt(0)->sizeHint().height();
+    put(adjust_, "picture", {s.left() + 24, top + height - full, 640, std::min(wanted, full)});
     shade();
 }
 
@@ -367,6 +371,9 @@ void Ui::perform(Action action) {
         showAdjust(!open, geometry);
         break;
     }
+    case Action::Picture:  // the tab that was open last
+        if (!dual()) perform(adjustPanel_->currentIndex() == 1 ? Action::Geometry : Action::Colour);
+        break;
     case Action::FullScreen:
         if (dual()) break;  // the projector stays full screen
         fullScreen_ = !fullScreen_;
@@ -411,6 +418,18 @@ bool Ui::key(QKeyEvent* e) {
         default: break;
         }
     }
+    // Ins and Shift+Ins add files or a folder while a playlist is on the screen.
+    if (e->key() == Qt::Key_Insert && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
+        for (QWidget* window : {playlist_, static_cast<QWidget*>(panel_)}) {
+            if (!window || !window->isVisible()) continue;
+            for (QWidget* w : window->findChildren<QWidget*>()) {
+                if (auto* list = dynamic_cast<PlaylistView*>(w)) {
+                    e->modifiers() & Qt::ShiftModifier ? list->addFolder() : list->addFiles();
+                    return true;
+                }
+            }
+        }
+    }
     const QKeySequence pressed(e->keyCombination().toCombined() & ~int(Qt::KeypadModifier));
     for (const Shortcuts::Entry& s : Shortcuts::all())
         if (s.key == pressed) {
@@ -425,7 +444,12 @@ bool Ui::eventFilter(QObject* watched, QEvent* event) {
         bar_->setWindowOpacity(event->type() == QEvent::Enter || !core_->settings().seeThroughBar ? 1.0 : seeThrough);
         return false;
     }
+    // What one press of the mouse or a row of keys changes is one step for Undo.
+    if (event->type() == QEvent::MouseButtonPress) core_->newStep();
+    if (event->type() == QEvent::Wheel) core_->newStep(true);
     if (event->type() != QEvent::KeyPress) return false;
+    if (!static_cast<QKeyEvent*>(event)->isAutoRepeat()) core_->newStep(true);
+    if (qobject_cast<QMenu*>(QApplication::activePopupWidget())) return false;  // a menu has its own keys
     // Widgets and the video window only; dialogs keep their own keys.
     if (!watched->isWidgetType() && watched != video_) return false;
     if (QApplication::activeModalWidget()) return false;
@@ -440,7 +464,7 @@ bool Ui::eventFilter(QObject* watched, QEvent* event) {
         }
         const bool editing = e->matches(QKeySequence::Copy) || e->matches(QKeySequence::Paste) ||
                              e->matches(QKeySequence::Cut) || e->matches(QKeySequence::SelectAll) ||
-                             e->matches(QKeySequence::Undo);
+                             (e->matches(QKeySequence::Undo) && field->findChild<QLineEdit*>()->isUndoAvailable());
         const bool program = e->key() == Qt::Key_Tab || (e->modifiers() & (Qt::ControlModifier | Qt::AltModifier) && !editing);
         if (!program) {
             // Handed over here: a key the field does not use must not travel on and become a shortcut.

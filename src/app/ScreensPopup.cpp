@@ -1,6 +1,7 @@
 #include "app/ScreensPopup.h"
 
 #include <QGuiApplication>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
@@ -8,8 +9,47 @@
 #include <QVBoxLayout>
 
 #include "app/Shortcuts.h"
+#include "app/Theme.h"
+#include "app/Widgets.h"
 #include "core/Displays.h"
 #include "core/Lang.h"
+
+namespace {
+// A large number or icon, and two lines of text beside it.
+class WideButton : public QPushButton {
+public:
+    WideButton(const QString& number, Icon icon, const QString& title, const QString& facts, const QString& key, bool chosen) {
+        setFocusPolicy(Qt::NoFocus);
+        setCheckable(chosen);
+        setChecked(chosen);
+        auto* row = new QHBoxLayout(this);
+        row->setContentsMargins(10, 6, 14, 6);
+        row->setSpacing(12);
+        const auto label = [this, chosen](const QString& text, const char* style) {
+            auto* l = new QLabel(text, this);
+            l->setAttribute(Qt::WA_TransparentForMouseEvents);
+            l->setStyleSheet(QStringLiteral("background:transparent; color:%1; %2").arg(chosen ? "#151515" : "#e6e6e6", style));
+            return l;
+        };
+        auto* mark = label(number, "font-size:34px; font-weight:800;");
+        if (number.isEmpty()) mark->setPixmap(iconOf(icon, Theme::t1, 30));
+        mark->setFixedSize(44, 42);
+        mark->setAlignment(Qt::AlignCenter);
+        row->addWidget(mark);
+        auto* lines = new QVBoxLayout;
+        lines->setSpacing(1);
+        lines->addStretch();
+        lines->addWidget(label(title, "font-size:13px; font-weight:700;"));
+        if (!facts.isEmpty()) lines->addWidget(label(facts, "font-size:11px;"));
+        lines->addStretch();
+        row->addLayout(lines, 1);
+        row->addSpacing(10);
+        row->addWidget(label(key, "font-size:11px; font-weight:600;"));
+    }
+    QSize sizeHint() const override { return layout()->sizeHint(); }
+    QSize minimumSizeHint() const override { return sizeHint(); }
+};
+}  // namespace
 
 ScreensPopup::ScreensPopup(AppCore* core, const QList<QStringList>& duplicated, QWidget* parent)
     : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint) {
@@ -31,19 +71,22 @@ ScreensPopup::ScreensPopup(AppCore* core, const QList<QStringList>& duplicated, 
                           size.width() >= size.height() ? T("landscape") : T("portrait")};
         if (screen == QGuiApplication::primaryScreen()) facts << T("main screen");
         if (picture) facts << T("picture here");
-        auto* b = new QPushButton(QStringLiteral("%1   %2      %3\n%4")
-                                      .arg(n + 1)
-                                      .arg(screen->model().isEmpty() ? screen->name() : screen->model(),
-                                           Shortcuts::label(action), facts.join(QStringLiteral(", "))));
-        b->setFocusPolicy(Qt::NoFocus);
-        b->setCheckable(true);
-        b->setChecked(picture);
+        auto* b = new WideButton(QString::number(n + 1), Icon::Monitor, screen->model().isEmpty() ? screen->name() : screen->model(),
+                                 facts.join(QStringLiteral(", ")), Shortcuts::label(action), picture);
         b->setToolTip(T("Move the picture here"));
-        b->setStyleSheet(QStringLiteral("text-align:left; padding:7px 14px; font-size:12px;"));
         column->addWidget(b);
         connect(b, &QPushButton::clicked, this, [this, core, action] {
             close();
             core->command(action);
+        });
+    }
+    // On another monitor the picture is always full screen.
+    if (core->screenName() == QGuiApplication::primaryScreen()->name()) {
+        auto* full = new WideButton({}, Icon::FullScreen, T("Full screen or a window"), {}, Shortcuts::label(Action::FullScreen), false);
+        column->addWidget(full);
+        connect(full, &QPushButton::clicked, this, [this, core] {
+            close();
+            core->command(Action::FullScreen);
         });
     }
     if (duplicated.isEmpty()) return;

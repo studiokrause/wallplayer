@@ -9,7 +9,9 @@
 class PlaylistView : public QWidget {
 public:
     PlaylistView(AppCore* core, Thumbnailer* thumbs, QWidget* parent = nullptr);
-    void hideTitle();  // in a window that has its own header
+    static constexpr int usualWidth = 460;
+    void addFiles();   // Ins while the list is open
+    void addFolder();  // Shift+Ins
 
 protected:
     void dragEnterEvent(QDragEnterEvent* e) override;
@@ -22,7 +24,8 @@ private:
     void updateAll();
 
     class QCheckBox* all_;
-    class QLabel* title_;
+    class QLabel* total_;   // number of files and their length
+    class QPushButton* remove_;
 
     AppCore* core_;
     Thumbnailer* thumbs_;

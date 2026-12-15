@@ -45,13 +45,6 @@ void paintIcon(QPainter& p, Icon icon, QPointF c, const QColor& color) {
         p.drawPath(eight);
         break;
     }
-    case Icon::VolumeUp:
-    case Icon::VolumeDown:
-        speaker();
-        p.setPen(line);
-        p.drawLine(QPointF(3, 0), QPointF(10, 0));
-        if (icon == Icon::VolumeUp) p.drawLine(QPointF(6.5, -3.5), QPointF(6.5, 3.5));
-        break;
     case Icon::Mute:
         speaker();
         p.setPen(line);
@@ -63,22 +56,6 @@ void paintIcon(QPainter& p, Icon icon, QPointF c, const QColor& color) {
         for (int y : {-6, 0, 6}) p.drawLine(QPointF(-4, y), QPointF(9, y));
         p.setPen(Qt::NoPen);
         for (int y : {-6, 0, 6}) p.drawEllipse(QPointF(-8, y), 1.5, 1.5);
-        break;
-    case Icon::Colour:
-        p.setPen(line);
-        p.setBrush(Qt::NoBrush);
-        p.drawEllipse(QPointF(0, 0), 7.5, 7.5);
-        p.setPen(Qt::NoPen);
-        p.setBrush(color);
-        p.drawPie(QRectF(-7.5, -7.5, 15, 15), 90 * 16, 180 * 16);
-        break;
-    case Icon::Geometry:
-        p.setPen(line);
-        p.setBrush(Qt::NoBrush);
-        p.drawPolygon(QPolygonF{{-5, -6}, {7, -7}, {9, 7}, {-9, 5}});
-        p.setPen(Qt::NoPen);
-        p.setBrush(color);
-        for (const QPointF& q : {QPointF(-5, -6), QPointF(7, -7), QPointF(9, 7), QPointF(-9, 5)}) p.drawEllipse(q, 2, 2);
         break;
     case Icon::FullScreen:
         p.setPen(line);
@@ -93,32 +70,65 @@ void paintIcon(QPainter& p, Icon icon, QPointF c, const QColor& color) {
         p.drawLine(QPointF(-7, -7), QPointF(7, 7));
         p.drawLine(QPointF(-7, 7), QPointF(7, -7));
         break;
-    case Icon::Gear:
-        p.setPen(QPen(color, 3, Qt::SolidLine, Qt::FlatCap));
-        for (int tooth = 0; tooth < 8; ++tooth) {
-            p.drawLine(QPointF(0, -5.5), QPointF(0, -8.5));
-            p.rotate(45);
+    case Icon::Gear: {  // one solid shape: eight broad teeth and a hole
+        QPainterPath gear;
+        constexpr double pi = 3.14159265358979;
+        constexpr int teeth = 8;
+        for (int i = 0; i < teeth; ++i) {
+            const double middle = i * 2 * pi / teeth;
+            for (const auto& [angle, radius] : {std::pair{-0.30, 6.6}, {-0.19, 9.2}, {0.19, 9.2}, {0.30, 6.6}}) {
+                const QPointF at(std::sin(middle + angle) * radius, -std::cos(middle + angle) * radius);
+                i == 0 && angle < -0.25 ? gear.moveTo(at) : gear.lineTo(at);
+            }
         }
-        p.setPen(QPen(color, 2.4));
-        p.setBrush(Qt::NoBrush);
-        p.drawEllipse(QPointF(0, 0), 4.8, 4.8);
+        gear.closeSubpath();
+        gear.addEllipse(QPointF(0, 0), 3.2, 3.2);
+        p.drawPath(gear);  // the hole comes from the odd-even rule
         break;
+    }
     case Icon::Open:  // a folder
         p.setPen(line);
         p.setBrush(Qt::NoBrush);
         p.drawPolygon(QPolygonF{{-10, -7}, {-3, -7}, {0, -4}, {10, -4}, {10, 7}, {-10, 7}});
         break;
-    case Icon::Monitor:
-        p.setPen(line);
+    case Icon::Monitor:  // square corners, a foot
+        p.setPen(QPen(color, 2, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
         p.setBrush(Qt::NoBrush);
-        p.drawRoundedRect(QRectF(-10, -8, 20, 13), 2, 2);
-        p.drawLine(QPointF(0, 5), QPointF(0, 8));
-        p.drawLine(QPointF(-5, 8), QPointF(5, 8));
+        p.drawRect(QRectF(-11, -8, 22, 13));
+        p.fillRect(QRectF(-1.5, 5, 3, 3), color);
+        p.fillRect(QRectF(-6, 7, 12, 2), color);
         break;
-    case Icon::Hide:  // two chevrons pointing away
-        p.setPen(QPen(color, 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        p.drawPolyline(QPolygonF{{-8, -7}, {0, 0}, {8, -7}});
-        p.drawPolyline(QPolygonF{{-8, 1}, {0, 8}, {8, 1}});
+    case Icon::Sliders:
+        p.setPen(line);
+        for (int y : {-6, 0, 6}) p.drawLine(QPointF(-9, y), QPointF(9, y));
+        p.setPen(Qt::NoPen);
+        p.drawEllipse(QPointF(4, -6), 2.8, 2.8);
+        p.drawEllipse(QPointF(-4, 0), 2.8, 2.8);
+        p.drawEllipse(QPointF(2, 6), 2.8, 2.8);
+        break;
+    case Icon::TestCard:
+        p.setPen(QPen(color, 1.6, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
+        p.setBrush(Qt::NoBrush);
+        p.drawRect(QRectF(-10.5, -7.5, 21, 15));
+        for (double x : {-3.5, 3.5}) p.drawLine(QPointF(x, -7.5), QPointF(x, 7.5));
+        for (double y : {-2.5, 2.5}) p.drawLine(QPointF(-10.5, y), QPointF(10.5, y));
+        break;
+    case Icon::Blackout: {  // a picture crossed out, with a gap beside the stroke
+        QPainterPath gap;
+        gap.addRect(QRectF(-14, -12, 28, 24));
+        QPainterPath stroke;
+        stroke.addPolygon(QPolygonF{{-10.5, -11}, {-6.5, -11}, {10.5, 9}, {10.5, 11}, {6.5, 11}, {-10.5, -9}});
+        p.save();
+        p.setClipPath(gap.subtracted(stroke));
+        p.drawRect(QRectF(-11, -7, 22, 14));
+        p.restore();
+        p.setPen(QPen(color, 2.2, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(QPointF(-8.5, -9.5), QPointF(8.5, 9.5));
+        break;
+    }
+    case Icon::Hide:  // down and away
+        p.setPen(QPen(color, 2.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPolyline(QPolygonF{{-9, -4}, {0, 5}, {9, -4}});
         break;
     }
     p.restore();
@@ -134,6 +144,41 @@ void paintKnob(QPainter& p, QPointF c) {
     p.fillRect(QRectF(c.x() - 1, c.y() - 5, 2, 10), QColor(0x1a, 0x1a, 0x1a));
 }
 }  // namespace
+
+QPixmap iconOf(Icon icon, const QColor& color, int height) {
+    constexpr int sharp = 2;  // enough pixels for a scaled desktop
+    const double scale = height / 18.0;
+    QPixmap picture(int(std::ceil(24 * scale)) * sharp, height * sharp);
+    picture.setDevicePixelRatio(sharp);
+    picture.fill(Qt::transparent);
+    QPainter p(&picture);
+    p.scale(scale, scale);
+    paintIcon(p, icon, {12, 9}, color);
+    return picture;
+}
+
+QIcon undoIcon(bool redo) {
+    QIcon icon;
+    for (const auto& [mode, colour] : {std::pair{QIcon::Normal, QColor(0xd6, 0xd6, 0xd6)}, {QIcon::Disabled, QColor(0x5a, 0x5a, 0x5a)}}) {
+        QPixmap picture(64, 64);
+        picture.fill(Qt::transparent);
+        QPainter p(&picture);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.translate(32, 32);
+        if (redo) p.scale(-1, 1);
+        p.setPen(QPen(colour, 6.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        QPainterPath path;
+        path.moveTo(-22, -8);
+        path.lineTo(8, -8);
+        path.cubicTo(28, -8, 28, 20, 8, 20);
+        path.lineTo(-6, 20);
+        p.drawPath(path);
+        p.drawPolyline(QPolygonF{{-10, -21}, {-23, -8}, {-10, 5}});
+        p.end();
+        icon.addPixmap(picture, mode);
+    }
+    return icon;
+}
 
 QIcon linkIcon() {
     QIcon icon;
@@ -173,6 +218,24 @@ void Fader::paintEvent(QPaintEvent*) {
     p.fillRect(QRectF(std::min(from, at), y - 2, std::abs(at - from), 4), Theme::orange);
     if (origin_ > minimum() && origin_ < maximum()) p.fillRect(QRectF(from - 1, y - 7, 2, 14), Theme::t3);
     paintKnob(p, {at, y});
+}
+
+void Fader::mousePressEvent(QMouseEvent* e) {
+    if (e->button() == Qt::RightButton) {
+        fineX_ = e->position().x();
+        fineValue_ = value();
+    } else if (e->button() == Qt::LeftButton) {
+        pick(e);
+    }
+}
+
+void Fader::mouseMoveEvent(QMouseEvent* e) {
+    if (e->buttons() & Qt::RightButton) {
+        const double perPixel = (maximum() - minimum()) / std::max(1.0, x(maximum()) - x(minimum()));
+        setValue(fineValue_ + static_cast<int>(std::lround((e->position().x() - fineX_) * perPixel / 10)));
+    } else if (e->buttons() & Qt::LeftButton) {
+        pick(e);
+    }
 }
 
 void Fader::pick(QMouseEvent* e) {
@@ -260,7 +323,8 @@ SeekBar::SeekBar(QWidget* parent) : QWidget(parent) {
     setMouseTracking(true);
 }
 
-void SeekBar::set(double position, double duration, double in, double out) {
+void SeekBar::set(double position, double duration, double in, double out, bool endsSoon) {
+    endsSoon_ = endsSoon;
     position_ = position;
     duration_ = duration;
     if (held_ == Mark::None) {  // a mark in the hand is where the mouse is
@@ -287,7 +351,7 @@ void SeekBar::paintEvent(QPaintEvent*) {
         const double first = x(in_), last = out_ > 0 ? x(out_) : x(duration_), at = x(position_);
         // The part that is played is lighter than what In and Out cut away.
         if (in_ > 0 || out_ > 0) p.fillRect(QRectF(first, t.top(), last - first, t.height()), QColor(0x50, 0x50, 0x50));
-        p.fillRect(QRectF(first, t.top(), std::max(0.0, at - first), t.height()), Theme::orange);
+        p.fillRect(QRectF(first, t.top(), std::max(0.0, at - first), t.height()), endsSoon_ ? Theme::red : Theme::orange);
         if (in_ > 0) {
             p.fillRect(QRectF(first - 1, 3, 3, height() - 6), Theme::green);
             p.fillRect(QRectF(first, 3, 6, 3), Theme::green);

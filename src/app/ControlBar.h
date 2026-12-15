@@ -29,12 +29,13 @@ private:
     SeekBar* seek_;
     Fader* volume_;
     class QLabel* percent_;
-    class QPushButton *in_, *out_, *clear_;
+    class QPushButton *in_, *out_, *clear_, *mute_;
     QList<std::pair<Action, ControlButton*>> buttons_;
     class QVBoxLayout* rows_;
     QList<QList<ControlButton*>> groups_;
     QList<int> shape_;  // groups in each row
     class QHBoxLayout* top_;
+    QPushButton* fullVolume_;
     QWidget* loudness_;  // the volume gets a line of its own when the position bar needs the room
     bool stacked_ = false;
     QList<QStringList> duplicated_;  // monitors that show the same picture

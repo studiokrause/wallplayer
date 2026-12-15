@@ -5,10 +5,13 @@
 #include <QWidget>
 #include <algorithm>
 
+QIcon undoIcon(bool redo);  // an arrow back, or forward
 QIcon linkIcon();  // two links of a chain, dark while the button is on
 
-enum class Icon { Play, Stop, Pause, Back, Forward, Previous, Next, Loop, VolumeUp, VolumeDown, Mute, Playlist, Colour,
-                  Geometry, FullScreen, Hide, Monitor, Open, Close, Gear };
+enum class Icon { Play, Stop, Pause, Back, Forward, Previous, Next, Loop, Mute, Playlist, FullScreen,
+                  Hide, Monitor, Open, Close, Gear, Sliders, TestCard, Blackout };
+
+QPixmap iconOf(Icon icon, const QColor& color, int height);  // for places that are not a ControlButton
 
 // Icon, caption and keyboard shortcut in one button.
 class ControlButton : public QAbstractButton {
@@ -43,8 +46,8 @@ public:
 
 protected:
     void paintEvent(QPaintEvent*) override;
-    void mousePressEvent(QMouseEvent* e) override { pick(e); }
-    void mouseMoveEvent(QMouseEvent* e) override { pick(e); }
+    void mousePressEvent(QMouseEvent* e) override;
+    void mouseMoveEvent(QMouseEvent* e) override;
     void mouseReleaseEvent(QMouseEvent*) override {}
 
 private:
@@ -52,6 +55,9 @@ private:
     double x(int value) const;
 
     int origin_ = 0;
+    // Right button: the knob stays where it is and follows the mouse ten times slower.
+    double fineX_ = 0;
+    int fineValue_ = 0;
 };
 
 // Position bar: click or drag to seek.
@@ -60,7 +66,7 @@ class SeekBar : public QWidget {
 public:
     explicit SeekBar(QWidget* parent = nullptr);
     // in, out: the part of the file that is played; out = 0 means up to the end.
-    void set(double position, double duration, double in = 0, double out = 0);
+    void set(double position, double duration, double in = 0, double out = 0, bool endsSoon = false);
     static QString time(double seconds);
 
 signals:
@@ -84,4 +90,5 @@ private:
 
     double position_ = 0, duration_ = 0, in_ = 0, out_ = 0;
     Mark held_ = Mark::None;
+    bool endsSoon_ = false;  // the played part is red
 };

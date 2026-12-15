@@ -4,7 +4,11 @@
 #include <QComboBox>
 #include <QGridLayout>
 #include <QGroupBox>
+#include <QHBoxLayout>
+#include <QInputDialog>
 #include <QLabel>
+#include <QMenu>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QCoreApplication>
 #include <QScrollArea>
@@ -12,7 +16,9 @@
 #include <QSpinBox>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
+#include "app/Shortcuts.h"
 #include "app/Widgets.h"
 #include "core/Lang.h"
 
@@ -20,6 +26,27 @@ AdjustPanel::AdjustPanel(AppCore* core, QWidget* parent) : QTabWidget(parent), c
     setFocusPolicy(Qt::NoFocus);
     addTab(scrolled(colourTab()), T("Colour") + "  (C)");
     addTab(scrolled(geometryTab()), T("Geometry") + "  (G)");
+    // Undo and redo, beside the tabs: they count for both.
+    auto* steps = new QWidget;
+    auto* row = new QHBoxLayout(steps);
+    row->setContentsMargins(0, 3, 14, 3);
+    row->setSpacing(4);
+    for (const Action action : {Action::Undo, Action::Redo}) {
+        const bool redo = action == Action::Redo;
+        auto* b = new QPushButton;
+        b->setObjectName("step");
+        b->setFocusPolicy(Qt::NoFocus);
+        b->setIcon(undoIcon(redo));
+        b->setIconSize(QSize(16, 16));
+        b->setToolTip(T(redo ? "Redo" : "Undo") + "  (" + Shortcuts::label(action) + ")");
+        row->addWidget(b);
+        connect(b, &QPushButton::clicked, this, [this, action] { core_->command(action); });
+        refreshers_.append([this, b, redo] { b->setEnabled(redo ? core_->canRedo() : core_->canUndo()); });
+    }
+    setCornerWidget(steps);
+    connect(this, &QTabWidget::currentChanged, this, [this] {
+        if (heightChanged) heightChanged();
+    });
     // The guides and corner editing belong to the geometry tab.
     connect(this, &QTabWidget::currentChanged, this, [this](int tab) {
         if (isVisible()) core_->setKeystone(tab == 1);
@@ -30,6 +57,144 @@ AdjustPanel::AdjustPanel(AppCore* core, QWidget* parent) : QTabWidget(parent), c
     });
     connect(core_, &AppCore::pictureChanged, this, [this] { refresh(); });
     refresh();
+}
+
+int AdjustPanel::wantedHeight() const {
+    const auto* area = qobject_cast<const QScrollArea*>(currentWidget());
+    return area ? area->widget()->sizeHint().height() + tabBar()->sizeHint().height() + 2 : sizeHint().height();
+}
+
+// A button for every preset, and one that keeps the present state.
+QWidget* AdjustPanel::presetRow(bool geometry) {
+    auto* box = new QGroupBox(T("Presets"));
+    auto* grid = new QGridLayout(box);
+    grid->setContentsMargins(10, 4, 10, 6);
+    grid->setSpacing(4);
+    constexpr int columns = 4;
+    for (int i = 0; i < columns; ++i) grid->setColumnStretch(i, 1);
+    auto* save = new QPushButton("+  " + T("Save…"));
+    save->setFocusPolicy(Qt::NoFocus);
+    save->setToolTip(T(geometry ? "Keeps all of the geometry under a name: cropping, scale, shift, corners, rotation, mirroring, fit, smoothing and the linked sliders" : "Keeps the present colour settings under a name"));
+    connect(save, &QPushButton::clicked, this, [this, geometry] { askName(geometry, -1); });
+    grid->addWidget(save, 0, 0);
+    auto shown = std::make_shared<QStringList>();
+    auto buttons = std::make_shared<QList<QPushButton*>>();
+    auto cells = std::make_shared<QList<QWidget*>>();
+    refreshers_.append([this, grid, save, geometry, shown, buttons, cells] {
+        const QList<Preset>& list = core_->presets(geometry);
+        QStringList names;
+        for (const Preset& p : list) names << p.name;
+        if (names != *shown) {
+            *shown = names;
+            for (QWidget* cell : std::as_const(*cells)) {
+                cell->hide();
+                cell->deleteLater();  // the click that removed it may still be running
+            }
+            cells->clear();
+            buttons->clear();
+            for (int i = 0; i < names.size(); ++i) {
+                QString text = fontMetrics().elidedText(names[i], Qt::ElideRight, 80);
+                auto* b = new QPushButton(text.replace('&', "&&"));
+                b->setFocusPolicy(Qt::NoFocus);
+                b->setCheckable(true);
+                b->setMinimumWidth(60);
+                b->setContextMenuPolicy(Qt::CustomContextMenu);
+                connect(b, &QPushButton::clicked, this, [this, geometry, i] {
+                    core_->applyPreset(geometry, i);
+                    refresh();  // the click has toggled the button
+                });
+                connect(b, &QWidget::customContextMenuRequested, this, [this, b, geometry, i, name = names[i]](QPoint at) {
+                    QMenu menu;
+                    menu.setWindowFlag(Qt::WindowStaysOnTopHint);
+                    const QAction* update = menu.addAction(T("Update with the present settings"));
+                    const QAction* rename = menu.addAction(T("Rename…"));
+                    const QAction* remove = menu.addAction(T("Delete"));
+                    const QAction* chosen = menu.exec(b->mapToGlobal(at));
+                    if (!chosen) return;
+                    if (chosen == update) core_->savePreset(geometry, name);
+                    if (chosen == rename) askName(geometry, i);
+                    if (chosen == remove) askRemove(geometry, i);
+                });
+                auto* remove = new QPushButton(QStringLiteral("✕"));
+                remove->setObjectName("remove");
+                remove->setFocusPolicy(Qt::NoFocus);
+                remove->setFixedWidth(24);
+                remove->setToolTip(T("Delete"));
+                connect(remove, &QPushButton::clicked, this, [this, geometry, i] { askRemove(geometry, i); });
+                auto* cell = new QWidget;
+                cell->setAttribute(Qt::WA_TranslucentBackground);
+                auto* pair = new QHBoxLayout(cell);
+                pair->setContentsMargins(0, 0, 0, 0);
+                pair->setSpacing(0);
+                pair->addWidget(b, 1);
+                pair->addWidget(remove);
+                grid->addWidget(cell, i / columns, i % columns);
+                buttons->append(b);
+                cells->append(cell);
+            }
+            grid->addWidget(save, int(names.size()) / columns, int(names.size()) % columns);
+            QMetaObject::invokeMethod(this, [this] { if (heightChanged) heightChanged(); }, Qt::QueuedConnection);
+        }
+        for (int i = 0; i < buttons->size(); ++i) {
+            buttons->at(i)->setChecked(core_->usesPreset(geometry, list[i]));
+            buttons->at(i)->setToolTip(list[i].name + '\n' + contents(geometry, list[i].picture) + '\n' +
+                                       T("Click: use it. Right click: update, rename or delete."));
+        }
+    });
+    return box;
+}
+
+// What a preset holds, for its tooltip.
+QString AdjustPanel::contents(bool geometry, const Picture& p) const {
+    const auto number = [](double v) { return QString::number(v, 'f', 2); };
+    if (!geometry)
+        return QStringList{T("Black point") + ' ' + number(p.color.black), T("White point") + ' ' + number(p.color.white),
+                           T("Gamma") + ' ' + number(p.color.gamma), T("Contrast") + ' ' + number(p.color.contrast),
+                           T("Saturation") + ' ' + number(p.color.saturation)}
+            .join('\n');
+    const geom::Geometry& g = p.geometry;
+    const QSize size = core_->outputPixels();
+    QStringList corners;
+    for (const QPointF& c : g.corners)
+        corners << QStringLiteral("%1, %2").arg(std::lround(c.x() * size.width())).arg(std::lround(c.y() * size.height()));
+    QStringList lines{T("Cropping") + QStringLiteral(":  ↑ %1  ↓ %2  ← %3  → %4").arg(number(g.cropTop), number(g.cropBottom), number(g.cropLeft), number(g.cropRight)),
+                      T("Scale") + QStringLiteral(":  %1 × %2").arg(number(g.scaleX), number(g.scaleY)),
+                      T("Shift") + QStringLiteral(":  %1%, %2%").arg(g.shiftX * 100, 0, 'f', 1).arg(g.shiftY * 100, 0, 'f', 1),
+                      T("Corner pin") + ":  " + corners.join("  |  ")};
+    if (g.rotation) lines << T("Rotation") + QStringLiteral(":  %1°").arg(g.rotation);
+    if (g.flipH) lines << T("Flip horizontal");
+    if (g.flipV) lines << T("Flip vertical");
+    return lines.join('\n');
+}
+
+void AdjustPanel::askRemove(bool geometry, int index) {
+    const QString name = core_->presets(geometry).value(index).name;
+    if (name.isEmpty()) return;
+    QMessageBox box(QMessageBox::Question, T("Presets"), T("Delete the preset \"%1\"?").arg(name), {}, window());
+    box.setTextFormat(Qt::PlainText);
+    auto* yes = box.addButton(T("Yes"), QMessageBox::YesRole);
+    auto* no = box.addButton(T("No"), QMessageBox::NoRole);
+    box.setEscapeButton(no);
+    box.setDefaultButton(no);
+    box.setWindowFlag(Qt::WindowStaysOnTopHint);
+    box.exec();
+    if (box.clickedButton() == yes) core_->removePreset(geometry, index);
+}
+
+void AdjustPanel::askName(bool geometry, int index) {
+    QInputDialog dialog(window());
+    dialog.setWindowFlag(Qt::WindowStaysOnTopHint);
+    dialog.setWindowTitle(T("Presets"));
+    dialog.setLabelText(T("Name:"));
+    dialog.setOkButtonText(T("Save"));
+    dialog.setCancelButtonText(T("Cancel"));
+    if (index >= 0) dialog.setTextValue(core_->presets(geometry).value(index).name);
+    if (dialog.exec() != QDialog::Accepted) return;
+    const QString name = dialog.textValue().simplified().left(60);
+    if (index >= 0)
+        core_->renamePreset(geometry, index, name);
+    else
+        core_->savePreset(geometry, name);
 }
 
 QWidget* AdjustPanel::scrolled(QWidget* page) {
@@ -61,10 +226,9 @@ void AdjustPanel::slider(QGridLayout* grid, int row, int column, const char* nam
                          const char* hint, bool percent) {
     auto* label = new QLabel(T(name));
     auto* s = new Fader;
-    if (hint) {
-        label->setToolTip(T(hint));
-        s->setToolTip(T(hint));
-    }
+    const QString fine = T("Drag with the right button: ten times finer");
+    if (hint) label->setToolTip(T(hint));
+    s->setToolTip(hint ? T(hint) + '\n' + fine : fine);
     const double steps = percent ? 1000 : 100;  // slider positions in one unit
     s->setRange(static_cast<int>(std::lround(low * steps)), static_cast<int>(std::lround(high * steps)));
     s->setOrigin(static_cast<int>(std::lround(get(Picture{}) * steps)));  // the fill shows the change from neutral
@@ -100,7 +264,7 @@ void AdjustPanel::slider(QGridLayout* grid, int row, int column, const char* nam
 
 void AdjustPanel::link(QGridLayout* grid, int row, bool Settings::* pair, const char* hint) {
     auto* b = new QPushButton;
-    b->setObjectName("reset");
+    b->setObjectName("link");
     b->setFocusPolicy(Qt::NoFocus);
     b->setCheckable(true);
     b->setIcon(linkIcon());
@@ -120,25 +284,28 @@ QWidget* AdjustPanel::colourTab() {
     auto* page = new QWidget;
     auto* grid = new QGridLayout(page);
     grid->setContentsMargins(14, 10, 14, 10);
-    slider(grid, 0, 0, "Black point", 0, 0.5, [](const Picture& p) { return p.color.black; },
+    grid->addWidget(presetRow(false), 0, 0, 1, 4);
+    slider(grid, 1, 0, "Black point", 0, 0.5, [](const Picture& p) { return p.color.black; },
            [](Picture& p, double v) { p.color.black = float(v); }, "Darker tones than this turn black");
-    slider(grid, 1, 0, "White point", 0.5, 1, [](const Picture& p) { return p.color.white; },
+    slider(grid, 2, 0, "White point", 0.5, 1, [](const Picture& p) { return p.color.white; },
            [](Picture& p, double v) { p.color.white = float(v); }, "Lighter tones than this turn white");
-    slider(grid, 2, 0, "Gamma", 0.3, 3, [](const Picture& p) { return p.color.gamma; },
+    slider(grid, 3, 0, "Gamma", 0.3, 3, [](const Picture& p) { return p.color.gamma; },
            [](Picture& p, double v) { p.color.gamma = float(v); }, "Brightness of the mid tones");
-    slider(grid, 3, 0, "Contrast", 0, 2, [](const Picture& p) { return p.color.contrast; },
+    slider(grid, 4, 0, "Contrast", 0, 2, [](const Picture& p) { return p.color.contrast; },
            [](Picture& p, double v) { p.color.contrast = float(v); });
-    slider(grid, 4, 0, "Saturation", 0, 2, [](const Picture& p) { return p.color.saturation; },
+    slider(grid, 5, 0, "Saturation", 0, 2, [](const Picture& p) { return p.color.saturation; },
            [](Picture& p, double v) { p.color.saturation = float(v); });
     auto* reset = new QPushButton(T("Reset colour"));
+    reset->setObjectName("resetAll");  // orange while there is something to take back
     reset->setFocusPolicy(Qt::NoFocus);
-    grid->addWidget(reset, 5, 1);
+    refreshers_.append([this, reset] { reset->setEnabled(!(core_->picture().color == Picture{}.color)); });
+    grid->addWidget(reset, 6, 1);
     connect(reset, &QPushButton::clicked, this, [this] {
         Picture p = core_->picture();
         p.color = {};
         core_->setPicture(p);
     });
-    grid->setRowStretch(6, 1);
+    grid->setRowStretch(7, 1);
     return page;
 }
 
@@ -147,10 +314,10 @@ QWidget* AdjustPanel::geometryTab() {
     auto* grid = new QGridLayout(page);
     grid->setContentsMargins(14, 10, 14, 10);
     const auto button = [this, grid](const char* text, int row, int column, std::function<void(Picture&)> change,
-                                     std::function<bool(const Picture&)> checked = {}) {
+                                     std::function<bool(const Picture&)> checked = {}) -> QPushButton* {
         auto* b = new QPushButton(T(text));
         b->setFocusPolicy(Qt::NoFocus);
-        grid->addWidget(b, row, column, 1, 3);
+        grid->addWidget(b, row + 1, column, 1, 3);
         connect(b, &QPushButton::clicked, this, [this, change] {
             Picture p = core_->picture();
             change(p);
@@ -160,7 +327,9 @@ QWidget* AdjustPanel::geometryTab() {
             b->setCheckable(true);
             refreshers_.append([this, b, checked] { b->setChecked(checked(core_->picture())); });
         }
+        return b;
     };
+    grid->addWidget(presetRow(true), 0, 0, 1, 9);
     button("Rotate 90°", 0, 0, [](Picture& p) { p.geometry.rotation = (p.geometry.rotation + 90) % 360; });
     button("Flip horizontal", 0, 3, [](Picture& p) { p.geometry.flipH = !p.geometry.flipH; },
            [](const Picture& p) { return p.geometry.flipH; });
@@ -191,7 +360,7 @@ QWidget* AdjustPanel::geometryTab() {
     link(crop, 1, &Settings::linkCropSides, "Left and right move together");
     crop->setColumnStretch(1, 1);
     crop->setColumnStretch(6, 1);
-    grid->addWidget(cropping, 1, 0, 1, 9);
+    grid->addWidget(cropping, 2, 0, 1, 9);
     auto* scaling = new QGroupBox(T("Scale"));
     auto* scale = new QGridLayout(scaling);
     scale->setContentsMargins(10, 4, 10, 6);
@@ -215,18 +384,18 @@ QWidget* AdjustPanel::geometryTab() {
     link(scale, 0, &Settings::linkScale, "Width and height scale together");
     scale->setColumnStretch(1, 1);
     scale->setColumnStretch(6, 1);
-    grid->addWidget(scaling, 2, 0, 1, 9);
+    grid->addWidget(scaling, 3, 0, 1, 9);
     auto* shifting = new QGroupBox(T("Shift"));
     auto* shift = new QGridLayout(shifting);
     shift->setContentsMargins(10, 4, 10, 6);
-    slider(shift, 0, 0, "Horizontal", -3, 3, [](const Picture& p) { return p.geometry.shiftX; },
+    slider(shift, 0, 0, "Horizontal", -1, 1, [](const Picture& p) { return p.geometry.shiftX; },
            [](Picture& p, double v) { p.geometry.shiftX = v; }, "Moves the picture left or right, in widths of the screen", true);
-    slider(shift, 0, 5, "Vertical", -3, 3, [](const Picture& p) { return p.geometry.shiftY; },
+    slider(shift, 0, 5, "Vertical", -1, 1, [](const Picture& p) { return p.geometry.shiftY; },
            [](Picture& p, double v) { p.geometry.shiftY = v; }, "Moves the picture up (below zero) or down, in heights of the screen", true);
     shift->setColumnStretch(1, 1);
     shift->setColumnStretch(6, 1);
-    grid->addWidget(shifting, 3, 0, 1, 9);
-    grid->addWidget(cornerFields(), 4, 0, 1, 9);
+    grid->addWidget(shifting, 4, 0, 1, 9);
+    grid->addWidget(cornerFields(), 5, 0, 1, 9);
 
     auto* fit = new QComboBox;
     fit->addItems({T("Fit: inside"), T("Fit: fill"), T("Fit: stretch")});
@@ -234,12 +403,12 @@ QWidget* AdjustPanel::geometryTab() {
     filter->addItems({T("Nearest"), T("Bilinear"), "Bicubic (Catmull-Rom)", "Mitchell", "Lanczos3"});
     fit->setFocusPolicy(Qt::NoFocus);
     filter->setFocusPolicy(Qt::NoFocus);
-    grid->addWidget(fit, 5, 0, 1, 3);
-    grid->addWidget(new QLabel(T("Smoothing")), 5, 3);
-    grid->addWidget(filter, 5, 4, 1, 2);
+    grid->addWidget(fit, 6, 0, 1, 3);
+    grid->addWidget(new QLabel(T("Smoothing")), 6, 3);
+    grid->addWidget(filter, 6, 4, 1, 2);
     auto* super = new QCheckBox(T("Supersampling 2×"));
     super->setFocusPolicy(Qt::NoFocus);
-    grid->addWidget(super, 5, 6, 1, 3);
+    grid->addWidget(super, 6, 6, 1, 3);
     fit->setToolTip(T("Inside: the whole picture, with black bars.\nFill: no bars, the edges are cut.\nStretch: proportions are ignored."));
     filter->setToolTip(T("How pixels are calculated when the picture is scaled or distorted"));
     super->setToolTip(T("Smoother slanted edges; more work for the graphics card"));
@@ -262,14 +431,18 @@ QWidget* AdjustPanel::geometryTab() {
     auto* cross = new QCheckBox(T("Guides"));
     cross->setFocusPolicy(Qt::NoFocus);
     cross->setToolTip(T("Guides on the output through the corner being moved and the corners of the picture"));
-    grid->addWidget(cross, 6, 0, 1, 3);
+    grid->addWidget(cross, 7, 0, 1, 3);
     connect(cross, &QCheckBox::clicked, this, [this](bool on) { core_->setCrosshair(on); });
-    button("Reset corners", 6, 3, [](Picture& p) { p.geometry.corners = geom::Geometry().corners; });
+    auto* straight = button("Reset corners", 6, 3, [](Picture& p) { p.geometry.corners = geom::Geometry().corners; });
+    straight->setObjectName("resetAll");
+    refreshers_.append([this, straight] {
+        straight->setEnabled(core_->picture().geometry.corners != geom::Geometry().corners);
+    });
     auto* note = new QLabel(T("Drag anywhere: the nearest corner moves. Arrows: 1 px, with Shift 10 px."));
     note->setObjectName("dim");
     note->setWordWrap(true);
-    grid->addWidget(note, 7, 0, 1, 9);
-    grid->setRowStretch(8, 1);
+    grid->addWidget(note, 8, 0, 1, 9);
+    grid->setRowStretch(9, 1);
     grid->setColumnStretch(1, 1);
     grid->setColumnStretch(4, 1);
     grid->setColumnStretch(7, 1);

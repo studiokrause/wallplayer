@@ -1,6 +1,7 @@
 #include "render/RenderThread.h"
 
 #include <QImage>
+#include <QTime>
 
 #include "media/MpvPlayer.h"
 
@@ -169,8 +170,8 @@ QImage RenderThread::readBack(ID3D11Texture2D* texture) {
 }
 
 // The same picture once more into a small texture, for the control panel.
-void RenderThread::drawPreview(render::Warp& warp, const Source& source, ID3D11ShaderResourceView* view,
-                               const render::ViewParams& params) {
+void RenderThread::drawPreview(render::Warp& warp, QSize videoSize, ID3D11ShaderResourceView* view,
+                               render::ViewParams params) {
     const QSize size(640, std::max(1, 640 * outputSize_.height() / outputSize_.width()));
     D3D11_TEXTURE2D_DESC desc{};
     if (previewTexture_) previewTexture_->GetDesc(&desc);
@@ -188,8 +189,49 @@ void RenderThread::drawPreview(render::Warp& warp, const Source& source, ID3D11S
             FAILED(device_->CreateRenderTargetView(previewTexture_.Get(), nullptr, &previewTarget_)))
             return;
     }
-    warp.draw(context_.Get(), previewTarget_.Get(), view, source.size, size, params);
+    if (params.testCard != render::TestCard::None) view = testCard(true, videoSize, size, videoSize, params);
+    warp.draw(context_.Get(), previewTarget_.Get(), view, videoSize, size, params);
     emit preview(readBack(previewTexture_.Get()));
+}
+
+ID3D11ShaderResourceView* RenderThread::testCard(bool forPreview, QSize video, QSize screen, QSize& size,
+                                                 render::ViewParams& params) {
+    geom::Geometry& g = params.geometry;
+    // Without a picture the card fills the screen.
+    const auto fitted = [&g, video](QSize into) {
+        if (g.rotation % 180) into.transpose();
+        QSizeF area = video.isEmpty() ? QSizeF(into)
+                                      : QSizeF(video.width() * (1 - g.cropLeft - g.cropRight),
+                                               video.height() * (1 - g.cropTop - g.cropBottom));
+        area.scale(into, Qt::KeepAspectRatio);
+        return area.toSize().expandedTo({16, 16});
+    };
+    const QSize wanted = fitted(screen), real = fitted(outputSize_);
+    Card& card = cards_[forPreview];
+    if (!card.view || card.kind != params.testCard || card.size != wanted || card.real != real || card.clock != cardTime_) {
+        card = {};
+        const QImage image = render::drawTestCard(params.testCard, wanted, real, cardTime_);
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = wanted.width();
+        desc.Height = wanted.height();
+        desc.MipLevels = desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_IMMUTABLE;
+        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        const D3D11_SUBRESOURCE_DATA data{image.constBits(), UINT(image.bytesPerLine()), 0};
+        ComPtr<ID3D11Texture2D> texture;
+        if (FAILED(device_->CreateTexture2D(&desc, &data, &texture)) ||
+            FAILED(device_->CreateShaderResourceView(texture.Get(), nullptr, &card.view)))
+            return nullptr;
+        card.kind = params.testCard;
+        card.size = wanted;
+        card.real = real;
+        card.clock = cardTime_;
+    }
+    size = wanted;
+    g.cropLeft = g.cropRight = g.cropTop = g.cropBottom = 0;  // the card already has the size of what is left
+    return card.view.Get();
 }
 
 void RenderThread::run() {
@@ -217,7 +259,11 @@ void RenderThread::run() {
         bool grab, blank, previewOn;
         {
             QMutexLocker lock(&mutex_);
-            if (!pending_ && !frame_ && !quit_) condition_.wait(&mutex_, 50);
+            // A fade needs every output frame; Present keeps the pace.
+            if (!pending_ && !frame_ && !quit_ && light_ == (params_.blackout ? 0.f : 1.f)) {
+                condition_.wait(&mutex_, 50);
+                lastLightNs_ = clock_.nsecsElapsed();
+            }
             frame_ = false;
             if (quit_) break;
             changed = pending_;
@@ -233,26 +279,47 @@ void RenderThread::run() {
         const bool switched = active != shownActive_;
         // A frame of the hidden player alone does not need a new output frame.
         const bool previewDue = previewOn && clock_.nsecsElapsed() - lastPreviewNs_ > 66'000'000;
+        // The clock of the test card: a new output frame every second.
+        const QString clock = params.testCard == render::TestCard::Colour ? QTime::currentTime().toString("HH:mm:ss") : QString();
+        if (clock != cardTime_) {
+            cardTime_ = clock;
+            changed = true;
+        }
+        const float light = params.blackout ? 0.f : 1.f;
+        if (light_ != light) {
+            constexpr double fadeNs = 500e6;
+            const qint64 now = clock_.nsecsElapsed();
+            const float step = float(std::min<qint64>(now - lastLightNs_, 40'000'000) / fadeNs);
+            lastLightNs_ = now;
+            light_ = light > light_ ? std::min(light, light_ + step) : std::max(light, light_ - step);
+            changed = true;
+        }
+        params.light = light_ * light_;  // even to the eye
         if (!changed && !fresh[active] && !previewDue) continue;
-        if (!resizeOutput()) continue;
+        if (!resizeOutput()) {
+            if (light_ != light) msleep(20);
+            continue;
+        }
 
         const Source& s = sources_[active];
         const qint64 presentStart = clock_.nsecsElapsed();
         // The renderer of this player must not write into the texture while it is read.
         const bool locked = s.lock && s.lock->AcquireSync(0, 100) == S_OK;
         ID3D11ShaderResourceView* view = locked && !blank ? s.view.Get() : nullptr;
+        QSize size = view ? s.size : QSize();
         const auto unlock = [&s, locked] {
             if (locked) s.lock->ReleaseSync(0);
         };
         if (previewDue) {
             lastPreviewNs_ = clock_.nsecsElapsed();
-            drawPreview(warp, s, view, params);
+            drawPreview(warp, size, view, params);
             if (!changed && !fresh[active]) {
                 unlock();
                 continue;
             }
         }
-        warp.draw(context_.Get(), target_.Get(), view, s.size, outputSize_, params);
+        if (params.testCard != render::TestCard::None) view = testCard(false, size, outputSize_, size, params);
+        warp.draw(context_.Get(), target_.Get(), view, size, outputSize_, params);
         unlock();
         if (grab) {
             ComPtr<ID3D11Texture2D> buffer;

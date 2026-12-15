@@ -106,8 +106,15 @@ PanelWindow::PanelWindow(AppCore* core, Thumbnailer* thumbs, QWidget* parent) : 
     middle->setSpacing(1);
     column->addLayout(middle, 1);
     auto* playlist = new PlaylistView(core_, thumbs);
-    playlist->setFixedWidth(360);
-    middle->addWidget(playlist);
+    playlist->setFixedWidth(PlaylistView::usualWidth);
+    // The same look as the window over the picture on one screen.
+    auto* side = new QVBoxLayout;
+    side->setSpacing(0);
+    auto* title = new QLabel(T("Playlist"));
+    title->setObjectName("grip");
+    side->addWidget(title);
+    side->addWidget(playlist, 1);
+    middle->addLayout(side);
     auto* right = new QVBoxLayout;
     middle->addLayout(right, 1);
     // The line between the preview and the controls is dragged: a lower panel scrolls, the preview grows.

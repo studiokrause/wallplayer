@@ -21,7 +21,7 @@ struct Constants {
     int supersample, crosshair, hasVideo, lineWidth;
     float cornerPos[4][2];  // the corners of the picture, output pixels
     float screenSize[2];
-    float padding[2];
+    float light, padding;
     float movedColor[4], pictureColor[4];
 };
 
@@ -37,6 +37,7 @@ cbuffer Constants : register(b0) {
     int supersample, crosshair, hasVideo, lineWidth;
     float4 cornerPos[2];  // two points in each
     float2 screenSize;
+    float light;
     float4 movedColor, pictureColor;
 };
 Texture2D video : register(t0);
@@ -160,7 +161,7 @@ float4 pixelMain(float4 position : SV_Position) : SV_Target {
             }
         if (onCross(pixel, crosshairPos, screenSize)) color = movedColor.rgb;
     }
-    return float4(color, 1.0);
+    return float4(color * light, 1.0);
 }
 )";
 
@@ -251,6 +252,7 @@ void Warp::draw(ID3D11DeviceContext* context, ID3D11RenderTargetView* target, ID
     put(c.pictureColor, params.pictureColor);
     c.screenSize[0] = float(w);
     c.screenSize[1] = float(h);
+    c.light = params.light;
 
     // mpv leaves its own state on the shared context, so everything is set again here.
     context->ClearState();

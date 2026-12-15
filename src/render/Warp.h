@@ -7,6 +7,7 @@
 #include <wrl/client.h>
 
 #include "render/Geometry.h"
+#include "render/TestCard.h"
 
 namespace render {
 
@@ -18,6 +19,8 @@ struct Color {
     float gamma = 1.f;
     float contrast = 1.f;
     float saturation = 1.f;
+
+    bool operator==(const Color&) const = default;
 };
 
 struct ViewParams {
@@ -29,6 +32,9 @@ struct ViewParams {
     QPointF crosshairPos;  // screen fractions
     int crosshairWidth = 2;  // pixels
     QColor movedColor{0xff, 0xe0, 0x00}, pictureColor{0xff, 0x1f, 0x1a};
+    TestCard testCard = TestCard::None;  // shown in place of the video
+    bool blackout = false;               // the output fades to black
+    float light = 1;                     // of the whole output; the render thread fades it
 };
 
 // Draws the video texture to the output with crop, rotation, flip, corner pin, filter and colour

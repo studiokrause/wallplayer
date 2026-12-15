@@ -55,8 +55,8 @@ Picture fromJson(const QJsonObject& o) {
         g.scaleY = std::clamp(scale[1].toDouble(1), 0.5, 1.5);
     }
     if (const QJsonArray shift = o.value("shift").toArray(); shift.size() == 2) {
-        g.shiftX = std::clamp(shift[0].toDouble(), -3.0, 3.0);
-        g.shiftY = std::clamp(shift[1].toDouble(), -3.0, 3.0);
+        g.shiftX = std::clamp(shift[0].toDouble(), -1.0, 1.0);
+        g.shiftY = std::clamp(shift[1].toDouble(), -1.0, 1.0);
     }
     const QJsonArray corners = o.value("corners").toArray();
     if (corners.size() == 8)
@@ -98,6 +98,7 @@ void Settings::load() {
     seeThroughWindows = o.value("seeThroughWindows").toBool(seeThroughWindows);
     askOnClose = o.value("askOnClose").toBool(askOnClose);
     checkDefault = o.value("checkDefault").toBool(checkDefault);
+    endWarning = std::clamp(o.value("endWarning").toInt(endWarning), 0, 600);
     pictureSeconds = std::clamp(o.value("pictureSeconds").toInt(pictureSeconds), 1, 3600);
     crosshairWidth = std::clamp(o.value("crosshairWidth").toInt(crosshairWidth), 1, 10);
     const auto colour = [&o](const char* name, QColor& value) {
@@ -117,6 +118,17 @@ void Settings::load() {
     linkScale = o.value("linkScale").toBool(linkScale);
     linkCropSides = o.value("linkCropSides").toBool(linkCropSides);
     linkCropEnds = o.value("linkCropEnds").toBool(linkCropEnds);
+    const auto presets = [&o](const char* name, QList<Preset>& list) {
+        for (const QJsonValue& v : o.value(QLatin1String(name)).toArray())
+            if (const QString title = v.toObject().value("name").toString(); !title.isEmpty()) {
+                Preset p{title, fromJson(v.toObject()), {}};
+                if (const QJsonArray a = v.toObject().value("links").toArray(); a.size() == 3)
+                    p.links = Preset::Links{a[0].toBool(), a[1].toBool(), a[2].toBool()};
+                list << p;
+            }
+    };
+    presets("colourPresets", colourPresets);
+    presets("geometryPresets", geometryPresets);
     secondScreen = static_cast<SecondScreen>(std::clamp(o.value("secondScreen").toInt(), 0, 2));
     outputScreen = o.value("outputScreen").toString();
     const QJsonObject marks = o.value("trims").toObject();
@@ -141,7 +153,19 @@ void Settings::save() const {
     for (auto it = trims.begin(); it != trims.end(); ++it) marks.insert(it.key(), QJsonArray{it->in, it->out});
     QJsonObject moved;
     for (auto it = windows.begin(); it != windows.end(); ++it) moved.insert(it.key(), QJsonArray{it->x(), it->y()});
+    const auto presets = [](const QList<Preset>& list) {
+        QJsonArray a;
+        for (const Preset& p : list) {
+            QJsonObject one = toJson(p.picture);
+            one.insert("name", p.name);
+            if (p.links) one.insert("links", QJsonArray{p.links->scale, p.links->cropSides, p.links->cropEnds});
+            a << one;
+        }
+        return a;
+    };
     const QJsonObject o{
+        {"colourPresets", presets(colourPresets)},
+        {"geometryPresets", presets(geometryPresets)},
         {"windows", moved},
         {"trims", marks},
         {"language", language},
@@ -153,6 +177,7 @@ void Settings::save() const {
         {"askOnClose", askOnClose},
         {"checkDefault", checkDefault},
         {"pictureSeconds", pictureSeconds},
+        {"endWarning", endWarning},
         {"crosshairWidth", crosshairWidth},
         {"crosshairColor", crosshairColor.name()},
         {"pictureColor", pictureColor.name()},

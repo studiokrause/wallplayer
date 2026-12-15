@@ -32,6 +32,8 @@ public:
     void setTrims(const QHash<QString, Trim>& trims) { trims_ = trims; }
     void setTrim(const QString& file, Trim trim);        // applies to what is playing now
     Trim trim() const { return trims_.value(file()); }   // of the current file
+    double played() const;  // of the current file between In and Out: 0 to 1
+    double left() const;    // seconds to Out or to the end of the file; below zero: not known
     void seekTo(double seconds);                         // stays between In and Out
     void seekBy(double seconds);
     bool paused() const { return paused_; }

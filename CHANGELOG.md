@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.5 - 2026-12-15
+
+- Test card (T): a grid for the geometry, then a colour chart with grey steps, ramps, RGB values and the limits of
+  black and white. It takes the place of the picture, goes through its geometry and colour, and stays until it is
+  switched off.
+- Blackout (B): the picture fades to black and back; playback and sound go on.
+- Undo and redo (Ctrl+Z, Ctrl+Y) for colour and geometry, up to 100 steps.
+- Presets with names, separately for colour and for geometry, at the top of their tabs.
+- Reset buttons are orange while the value differs from the neutral one.
+- Sliders dragged with the right mouse button move ten times slower, for exact values.
+- "Shift" goes up to 100% of the screen either way, which makes its sliders more exact.
+- Playlist: larger rows, the same on one and on two screens, with the progress of the file on screen, the number
+  of files and their total length.
+- Ins adds files and Shift+Ins a folder while the playlist is open.
+- The progress of a file turns red before its end (or its Out point), 10 seconds before unless the settings say
+  otherwise.
+- Control bar: loop and playlist beside the playback buttons; "Correction" (colour and geometry), test card and
+  blackout together; mute beside the volume slider; "Close", then "Settings" at the end. Louder and quieter stay
+  on their keys. Full screen moved to the "Screens" list, which has larger buttons.
+- New icons for screens, blackout, hide and settings.
+
 ## 1.4 - 2026-12-13
 
 - "Shift" in the geometry panel: the picture moves left or right and up or down, by up to 300% of the

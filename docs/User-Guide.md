@@ -20,7 +20,7 @@ Started on its own, the program always opens the last playlist, also when it hol
 "Horizontal" and "Vertical" under "Scale" in the geometry panel make the fitted picture narrower or wider and
 shorter or taller around its centre, from 0.5 to 1.5.
 
-"Horizontal" and "Vertical" under "Shift" move the picture, by up to three widths or heights of the screen
+"Horizontal" and "Vertical" under "Shift" move the picture, by up to one width or height of the screen
 either way; below zero is left and up. With pinned corners the picture moves on the plane of the wall.
 
 The chain button between two sliders links them. For the scale it is on at first: width and height change
@@ -40,7 +40,7 @@ its own settings and can run beside the player.
 
 ## Settings
 
-The "Settings" button before "Close" (**Ctrl+,**) opens one window with what is set once:
+The "Settings" button at the end of the bar (**Ctrl+,**) opens one window with what is set once:
 
 - the interface language (changes at once);
 - whether the guides are shown (also "Guides" in the geometry panel);
@@ -112,9 +112,13 @@ to the primary one.
 | O | set the Out point |
 | X | remove In and Out |
 | P | playlist |
+| Ins / Shift+Ins | add files / a folder while the playlist is open |
 | C | colour panel |
 | G | geometry panel |
-| F | full screen |
+| T | test card, grid, video |
+| B | blackout |
+| Ctrl+Z / Ctrl+Y | undo / redo colour and geometry |
+| F | full screen or a window (also in the "Screens" list) |
 | Ctrl+O | open files |
 | Ctrl+, | settings |
 | Ctrl+1 … Ctrl+4 | move the picture to that monitor |
@@ -123,11 +127,17 @@ to the primary one.
 
 ## Playlist
 
-- Add files or folders with the buttons or by dragging them onto the list or the picture.
-- Tick several files to remove or move them together. Without a tick, "Remove from list" takes the
-  highlighted ones. Removing never deletes a file from disk.
+- Add files or folders with the buttons, with **Ins** (files) and **Shift+Ins** (a folder) while the list is
+  open, or by dragging them onto the list or the picture.
+- Tick several files to remove or move them together. Without a tick, "Remove ticked" takes the
+  highlighted ones; the number is on the button. Removing never deletes a file from disk.
 - Double click plays a file. Drag rows to change the order.
-- The file on screen has a green background. Scissors mark a file with In or Out points; the time next to
+- The file on screen has a green background and a line that shows how much of it has been played. Near the end
+  that line and the position bar turn red: 10 seconds before it, or as set in the settings (0: never). An Out
+  point counts as the end.
+- Above the list are the number of files and the time they play in total; pictures count with the time set
+  for them.
+- Scissors mark a file with In or Out points; the time next to
   them is the length that is played.
 - "Save list" writes `.vwplaylist` files (the text format of `.m3u8`); "Load list" also reads `.m3u8` and `.m3u`.
 
@@ -156,7 +166,38 @@ arrows, can be typed in (Enter applies) and each has its own "Reset".
 
 Rotation, mirroring, cropping and the scaling filter are in the same panel. Colour settings are in the
 colour panel (**C**). Both are remembered separately for every screen. Every slider, the volume one too, has a
-"Reset" button that returns it to the neutral value.
+"Reset" button that returns it to the neutral value; it is orange while the value differs from that. Dragged
+with the right mouse button, a slider moves ten times slower and does not jump to the mouse.
+
+## Undo
+
+**Ctrl+Z** takes back the last change of colour or geometry, **Ctrl+Y** makes it again; the arrows beside the
+tabs do the same. One drag of the mouse is one step. Up to 100 steps are kept until the program closes or the
+picture moves to another monitor.
+
+## Presets
+
+The first row of the colour tab and of the geometry tab keeps settings under a name. "Save…" adds one, a click
+uses it, the cross beside it deletes it after a question, and the right mouse button updates or renames it. The
+one in use is orange, and the tooltip lists its values. Colour and geometry are independent. A geometry preset
+holds everything in that tab but the guides. Presets count for every screen.
+
+## Test card
+
+"Test card" (**T**) on the bar shows a grid in place of the picture, pressed again a colour chart, and once more the
+video. It stays until it is switched off, also when the windows are closed.
+
+The grid covers exactly the area of the playing file and follows its geometry, so what fits the wall with the
+grid fits with the video. The numbers are those of the pinned corners.
+
+The colour chart goes through the colour settings. From the top: eleven steps of grey with their values and a
+smooth ramp, the same steps of red, green and blue, pure colours and two skin tones with their RGB values. In
+the two fields at the bottom every square should be told from its ground: raise the black point only as long
+as the darkest ones stay visible, and lower the white point only as long as the lightest ones do.
+
+## Blackout
+
+"Blackout" (**B**) fades the output to black in half a second, and back. Playback and sound go on.
 
 ## Where settings are kept
 

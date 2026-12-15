@@ -76,6 +76,18 @@ void AppCore::command(Action action) {
         saveLater();
         emit changed();
         break;
+    case Action::TestCard:
+        testCard_ = static_cast<render::TestCard>((static_cast<int>(testCard_) + 1) % 3);
+        applyView();
+        emit changed();
+        break;
+    case Action::Blackout:
+        blackout_ = !blackout_;
+        applyView();
+        emit changed();
+        break;
+    case Action::Undo: step(undo_, redo_); break;
+    case Action::Redo: step(redo_, undo_); break;
     default: emit uiRequested(action); break;
     }
 }
@@ -192,6 +204,12 @@ void AppCore::setPictureSeconds(int seconds) {
     settings_.pictureSeconds = seconds;
     engine_->setPictureSeconds(seconds);
     saveLater();
+    emit changed();  // the playlist shows it as the length of pictures
+}
+
+bool AppCore::endsSoon() const {
+    const double left = engine_->left();
+    return left >= 0 && left <= settings_.endWarning && settings_.endWarning > 0;
 }
 
 void AppCore::setCrosshair(bool on) {
@@ -299,11 +317,103 @@ void AppCore::setScreenName(const QString& name) {
     if (!screenName_.isEmpty()) settings_.pictures.insert(screenName_, picture_);
     screenName_ = name;
     picture_ = settings_.pictures.value(name);
+    undo_.clear();  // these steps belong to the other screen
+    redo_.clear();
+    newStep_ = true;
     applyView();
     emit pictureChanged();
 }
 
+void AppCore::newStep(bool soft) {
+    if (!soft || !lastChange_.isValid() || lastChange_.elapsed() > 700) newStep_ = true;
+}
+
+// Takes the picture back to the newest one in "from"; "to" gets the way back.
+void AppCore::step(QList<Picture>& from, QList<Picture>& to) {
+    if (from.isEmpty() || dragging_) return;
+    to << picture_;
+    picture_ = from.takeLast();
+    newStep_ = true;
+    pointer_ = picture_.geometry.corners[corner_];
+    applyView();
+    saveLater();
+    emit pictureChanged();
+}
+
+bool AppCore::usesPreset(bool geometry, const Preset& preset) const {
+    const Picture& p = preset.picture;
+    if (!geometry) return p.color == picture_.color;
+    return p.geometry == picture_.geometry && p.filter == picture_.filter && p.supersample == picture_.supersample;
+}
+
+void AppCore::applyPreset(bool geometry, int index) {
+    if (index < 0 || index >= presets(geometry).size()) return;
+    const Preset preset = presets(geometry)[index];
+    const Picture& from = preset.picture;
+    Picture p = picture_;
+    if (geometry) {
+        p.geometry = from.geometry;
+        p.filter = from.filter;
+        p.supersample = from.supersample;
+        if (preset.links) {
+            settings_.linkScale = preset.links->scale;
+            settings_.linkCropSides = preset.links->cropSides;
+            settings_.linkCropEnds = preset.links->cropEnds;
+        }
+    } else {
+        p.color = from.color;
+    }
+    newStep();
+    setPicture(p);
+    newStep();
+    pointer_ = picture_.geometry.corners[corner_];
+    applyView();
+}
+
+void AppCore::savePreset(bool geometry, const QString& name) {
+    if (name.isEmpty()) return;
+    QList<Preset>& list = ownPresets(geometry);
+    const auto known = std::find_if(list.begin(), list.end(), [&name](const Preset& p) { return p.name == name; });
+    Preset preset{name, picture_, {}};
+    if (geometry) preset.links = Preset::Links{settings_.linkScale, settings_.linkCropSides, settings_.linkCropEnds};
+    if (known != list.end())
+        *known = preset;
+    else
+        list << preset;
+    presetsChanged();
+}
+
+void AppCore::renamePreset(bool geometry, int index, const QString& name) {
+    QList<Preset>& list = ownPresets(geometry);
+    if (name.isEmpty() || index < 0 || index >= list.size()) return;
+    for (int i = 0; i < list.size(); ++i)
+        if (i != index && list[i].name == name) return;  // taken
+    list[index].name = name;
+    presetsChanged();
+}
+
+void AppCore::removePreset(bool geometry, int index) {
+    QList<Preset>& list = ownPresets(geometry);
+    if (index < 0 || index >= list.size()) return;
+    list.removeAt(index);
+    presetsChanged();
+}
+
+void AppCore::presetsChanged() {
+    saveLater();
+    emit pictureChanged();  // both copies of the panel follow
+}
+
 void AppCore::setPicture(const Picture& picture) {
+    if (!(picture == picture_)) {
+        if (newStep_) {
+            undo_ << picture_;
+            if (undo_.size() > 100) undo_.removeFirst();
+        }
+        newStep_ = false;
+        redo_.clear();
+        lastChange_.start();
+    }
     picture_ = picture;
     applyView();
     saveLater();
@@ -351,6 +461,7 @@ void AppCore::pointerMoved(QPointF fraction) {
 void AppCore::pointerPressed(QPointF fraction) {
     if (!keystone_) return;
     select(nearest(fraction));
+    newStep();
     grip_ = picture_.geometry.corners[corner_] - fraction;
     setDragging(true);
 }
@@ -393,6 +504,8 @@ void AppCore::applyView() {
     v.supersample = picture_.supersample;
     v.crosshair = keystone_ && settings_.crosshair;
     v.crosshairPos = pointer_;
+    v.testCard = testCard_;
+    v.blackout = blackout_;
     v.crosshairWidth = settings_.crosshairWidth;
     v.movedColor = settings_.crosshairColor;
     v.pictureColor = settings_.pictureColor;

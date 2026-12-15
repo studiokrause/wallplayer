@@ -19,6 +19,8 @@ struct Geometry {
     double shiftX = 0, shiftY = 0;  // of the fitted picture, in screen widths and heights; right and down
     // Corner pin: top-left, top-right, bottom-right, bottom-left, in screen fractions.
     std::array<QPointF, 4> corners{QPointF(0, 0), QPointF(1, 0), QPointF(1, 1), QPointF(0, 1)};
+
+    bool operator==(const Geometry&) const = default;
 };
 
 // Row-major 3x3 matrix.

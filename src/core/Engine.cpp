@@ -105,6 +105,18 @@ void Engine::setTrim(const QString& file, Trim trim) {
     if (standbyIndex_ >= 0 && files_[standbyIndex_] == file) preload();
 }
 
+double Engine::played() const {
+    const Trim t = trim();
+    const double end = t.out > 0 ? t.out : current()->duration();
+    return end > t.in ? std::clamp((current()->position() - t.in) / (end - t.in), 0.0, 1.0) : 0;
+}
+
+double Engine::left() const {
+    const Trim t = trim();
+    const double end = t.out > 0 ? t.out : current()->duration();
+    return playing() && end > 0 ? std::max(0.0, end - current()->position()) : -1;
+}
+
 void Engine::seekTo(double seconds) {
     const Trim t = trim();
     seconds = std::max(seconds, t.in);

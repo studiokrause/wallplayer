@@ -17,10 +17,11 @@
 #include "app/Dialogs.h"
 #include "app/Theme.h"
 #include "app/Widgets.h"
+#include "core/FileTypes.h"
 #include "core/Lang.h"
 
 namespace {
-constexpr int checkArea = 30;  // the checkbox column at the left of a row
+constexpr int checkArea = 42;  // the checkbox column at the left of a row
 
 // Dragging one checked row takes all checked rows along.
 class List : public QListWidget {
@@ -48,12 +49,19 @@ void paintScissors(QPainter* p, QPointF topLeft, const QColor& color) {
     p->restore();
 }
 
+// How long a file plays: from In to Out, and a picture for the time set for pictures.
+double fileLength(AppCore* core, const QString& file, const Thumbnailer::Item& item) {
+    if (FileTypes::pictureExtensions().contains(QFileInfo(file).suffix().toLower())) return core->settings().pictureSeconds;
+    const Trim trim = core->settings().trims.value(file);
+    return std::max(0.0, (trim.out > 0 ? trim.out : item.seconds) - trim.in);
+}
+
 class RowDelegate : public QStyledItemDelegate {
 public:
     RowDelegate(AppCore* core, Thumbnailer* thumbs, QObject* parent)
         : QStyledItemDelegate(parent), core_(core), thumbs_(thumbs) {}
 
-    QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override { return {100, 62}; }
+    QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override { return {100, 88}; }
 
     bool editorEvent(QEvent* e, QAbstractItemModel* model, const QStyleOptionViewItem& option,
                      const QModelIndex& index) override {
@@ -77,49 +85,51 @@ public:
             QColor tint = Theme::green;
             tint.setAlpha(64);
             p->fillRect(r, tint);
-            p->fillRect(QRect(r.left(), r.top(), 5, r.height()), Theme::green);
+            // What has been played of it, between In and Out.
+            p->fillRect(QRectF(r.left(), r.bottom() - 4, r.width() * core_->engine()->played(), 4),
+                        core_->endsSoon() ? Theme::red : Theme::green);
         }
-        const QRectF box(r.left() + 10, r.center().y() - 7, 14, 14);
+        const QRectF box(r.left() + 12, r.center().y() - 10, 20, 20);
         const bool checked = index.data(Qt::CheckStateRole).toInt() == Qt::Checked;
         p->setRenderHint(QPainter::Antialiasing);
         p->setPen(checked ? Theme::orange : Theme::t3);
         p->setBrush(checked ? Theme::orange : Theme::field);
         p->drawRoundedRect(box, 2, 2);
         if (checked) {
-            p->setPen(QPen(QColor(0x15, 0x15, 0x15), 2));
-            p->drawPolyline(QPolygonF{box.topLeft() + QPointF(3, 7), box.topLeft() + QPointF(6, 10),
-                                      box.topLeft() + QPointF(11, 4)});
+            p->setPen(QPen(QColor(0x15, 0x15, 0x15), 2.6));
+            p->drawPolyline(QPolygonF{box.topLeft() + QPointF(4.5, 10), box.topLeft() + QPointF(8.5, 14),
+                                      box.topLeft() + QPointF(15.5, 6)});
         }
-        const QRect thumb(r.left() + checkArea + 2, r.top() + 5, 92, 52);
+        const QRect thumb(r.left() + checkArea + 4, r.top() + 7, 128, 72);
         p->fillRect(thumb, Qt::black);
         if (!item.image.isNull()) {
             const QImage scaled = item.image.scaled(thumb.size(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
             p->drawImage(thumb.center() - QPoint(scaled.width() / 2, scaled.height() / 2), scaled);
         }
-        const int x = thumb.right() + 10, w = r.right() - x - 8;
+        const int x = thumb.right() + 13, w = r.right() - x - 8;
         p->setPen(item.failed ? Theme::red : QColor(0xf0, 0xf0, 0xf0));
-        p->setFont(Theme::font(12, QFont::DemiBold));
+        p->setFont(Theme::font(15, QFont::DemiBold));
         const QString name = QStringLiteral("%1.  %2").arg(index.row() + 1).arg(QFileInfo(file).fileName());
-        p->drawText(QRect(x, r.top() + 10, w, 20), Qt::AlignVCenter, p->fontMetrics().elidedText(name, Qt::ElideMiddle, w));
-        p->setFont(Theme::font(11));
-        const QRect second(x, r.top() + 32, w, 18);
+        p->drawText(QRect(x, r.top() + 20, w, 24), Qt::AlignVCenter, p->fontMetrics().elidedText(name, Qt::ElideMiddle, w));
+        p->setFont(Theme::font(13));
+        const QRect second(x, r.top() + 46, w, 20);
         const Trim trim = core_->settings().trims.value(file);
         if (trim.in > 0 || trim.out > 0) {  // only this part is played
             const double out = trim.out > 0 ? trim.out : item.seconds;
             paintScissors(p, QPointF(x, second.center().y() - 5), Theme::orange);
             p->setPen(Theme::orange);
-            p->setFont(Theme::font(11, QFont::DemiBold));
+            p->setFont(Theme::font(13, QFont::DemiBold));
             const QString length = out > trim.in ? SeekBar::time(out - trim.in) : QString();
             p->drawText(second.adjusted(20, 0, 0, 0), Qt::AlignVCenter, length);
             const int used = 30 + p->fontMetrics().horizontalAdvance(length);
             p->setPen(Theme::t2);
-            p->setFont(Theme::font(10));
+            p->setFont(Theme::font(12));
             const QString range =
                 SeekBar::time(trim.in) + QStringLiteral(" – ") + (out > 0 ? SeekBar::time(out) : QString());
             p->drawText(second.adjusted(used, 0, 0, 0), Qt::AlignVCenter, range);
-        } else if (item.seconds > 0) {
+        } else if (const double length = fileLength(core_, file, item); length > 0) {
             p->setPen(Theme::t2);
-            p->drawText(second, Qt::AlignVCenter, SeekBar::time(item.seconds));
+            p->drawText(second, Qt::AlignVCenter, SeekBar::time(length));
         }
         p->fillRect(QRect(r.left(), r.bottom(), r.width(), 1), QColor(0x26, 0x26, 0x26));
         p->restore();
@@ -139,12 +149,12 @@ PlaylistView::PlaylistView(AppCore* core, Thumbnailer* thumbs, QWidget* parent)
     auto* column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(0);
-    title_ = new QLabel(T("Playlist"));
-    title_->setFont(Theme::font(13, QFont::Bold));
-    title_->setContentsMargins(12, 8, 12, 8);
+    total_ = new QLabel;
+    total_->setFont(Theme::font(13));
+    total_->setContentsMargins(12, 6, 12, 6);
     auto* head = new QHBoxLayout;
     head->setContentsMargins(0, 4, 10, 4);
-    head->addWidget(title_);
+    head->addWidget(total_);
     head->addStretch();
     all_ = new QCheckBox(T("Select all"));
     all_->setFocusPolicy(Qt::NoFocus);
@@ -171,17 +181,16 @@ PlaylistView::PlaylistView(AppCore* core, Thumbnailer* thumbs, QWidget* parent)
                                      const char* hint = nullptr) {
         auto* b = new QPushButton(T(text));
         b->setFocusPolicy(Qt::NoFocus);
-        if (hint) b->setToolTip(T(hint));
+        if (hint) b->setToolTip(QString(hint) == "Ins" ? QStringLiteral("Ins") : T(hint));
         grid->addWidget(b, row, col, 1, columns);
         connect(b, &QPushButton::clicked, this, action);
+        return b;
     };
-    button("Add files", 0, 0, [this] { core_->addPaths(Dialogs::mediaFiles(this, core_->fileFolder())); });
-    button("Add folder", 0, 1, [this] {
-        const QString dir = QFileDialog::getExistingDirectory(this, {}, core_->fileFolder());
-        if (!dir.isEmpty()) core_->addPaths({dir});
-    }, 1, "Adds everything in a folder, subfolders too");
-    button("Remove from list", 1, 0, [this] { removeSelected(); }, 1,
+    button("Add files", 0, 0, [this] { addFiles(); }, 1, "Ins")->setObjectName("add");
+    button("Add folder", 0, 1, [this] { addFolder(); }, 1, "Adds everything in a folder, subfolders too (Shift+Ins)")->setObjectName("add");
+    remove_ = button("Remove ticked", 1, 0, [this] { removeSelected(); }, 1,
            "Removes the ticked or highlighted files from the list, not from the disk");
+    remove_->setObjectName("resetAll");  // orange while there is something to remove
     button("Clear list", 1, 1, [this] { core_->setFiles({}); }, 1, "Empties the list; the files stay on the disk");
     button("Save list", 2, 0, [this] {
         const QString file = Dialogs::savePlaylist(this, core_->fileFolder());
@@ -196,6 +205,7 @@ PlaylistView::PlaylistView(AppCore* core, Thumbnailer* thumbs, QWidget* parent)
         for (int i = 0; i < list_->count(); ++i) list_->item(i)->setCheckState(on ? Qt::Checked : Qt::Unchecked);
     });
     connect(list_, &QListWidget::itemChanged, this, [this] { updateAll(); });
+    connect(list_, &QListWidget::itemSelectionChanged, this, [this] { updateAll(); });
     connect(list_, &QListWidget::itemDoubleClicked, this,
             [this](QListWidgetItem* item) { core_->playIndex(list_->row(item)); });
     // The order is read after the move has finished, not from inside it.
@@ -208,14 +218,29 @@ PlaylistView::PlaylistView(AppCore* core, Thumbnailer* thumbs, QWidget* parent)
         const int index = core_->engine()->index();
         if (index != shown_ && index >= 0 && index < list_->count()) list_->scrollToItem(list_->item(index));
         shown_ = index;
+        updateAll();  // an In or Out point changes the total
         list_->viewport()->update();
     });
-    connect(thumbs_, &Thumbnailer::done, this, [this] { list_->viewport()->update(); });
+    connect(thumbs_, &Thumbnailer::done, this, [this] {
+        updateAll();
+        list_->viewport()->update();
+    });
+    auto* progress = new QTimer(this);
+    connect(progress, &QTimer::timeout, this, [this] {
+        if (list_->isVisible() && shown_ >= 0 && shown_ < list_->count())
+            list_->viewport()->update(list_->visualItemRect(list_->item(shown_)));
+    });
+    progress->start(200);
     rebuild();
 }
 
-void PlaylistView::hideTitle() {
-    title_->hide();
+void PlaylistView::addFiles() {
+    core_->addPaths(Dialogs::mediaFiles(this, core_->fileFolder()));
+}
+
+void PlaylistView::addFolder() {
+    const QString dir = QFileDialog::getExistingDirectory(this, {}, core_->fileFolder());
+    if (!dir.isEmpty()) core_->addPaths({dir});
 }
 
 void PlaylistView::rebuild() {
@@ -236,10 +261,18 @@ void PlaylistView::rebuild() {
 }
 
 void PlaylistView::updateAll() {
-    bool every = list_->count() > 0;
-    for (int i = 0; i < list_->count(); ++i)
-        if (list_->item(i)->checkState() != Qt::Checked) every = false;
-    all_->setChecked(every);
+    int checked = 0;
+    double seconds = 0;
+    for (int i = 0; i < list_->count(); ++i) {
+        if (list_->item(i)->checkState() == Qt::Checked) ++checked;
+        const QString file = list_->item(i)->data(Qt::UserRole).toString();
+        seconds += fileLength(core_, file, thumbs_->item(file));
+    }
+    all_->setChecked(checked > 0 && checked == list_->count());
+    total_->setText(T("Files: %1, total %2").arg(list_->count()).arg(SeekBar::time(seconds)));
+    const int count = checked ? checked : int(list_->selectedItems().size());  // as removeSelected() takes them
+    remove_->setEnabled(count > 0);
+    remove_->setText(T("Remove ticked") + (count ? QStringLiteral(" (%1)").arg(count) : QString()));
 }
 
 void PlaylistView::storeOrder() {

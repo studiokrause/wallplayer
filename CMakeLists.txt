@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(WallPlayer VERSION 1.4.0 LANGUAGES CXX)
+project(WallPlayer VERSION 1.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -42,6 +42,7 @@ add_executable(WallPlayer
     src/media/MpvPlayer.cpp
     src/render/RenderThread.cpp
     src/render/SourceRenderer.cpp
+    src/render/TestCard.cpp
     src/render/Warp.cpp)
 # A windowed program: no console window behind the picture.
 set_target_properties(WallPlayer PROPERTIES WIN32_EXECUTABLE TRUE)

@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <QElapsedTimer>
 #include <QTimer>
 
 #include "core/Settings.h"
@@ -11,7 +12,7 @@ enum class Action {
     PlayStop, Pause, Back, Forward, Previous, Next, Loop, VolumeUp, VolumeDown, Mute,
     Playlist, Colour, Geometry, FullScreen, ToggleUi, Quit, MarkIn, MarkOut, ClearMarks, 
     Monitor1, Monitor2, Monitor3, Monitor4,  // keep together: the number is counted from Monitor1
-    OpenFiles, AppSettings,
+    OpenFiles, AppSettings, Picture, TestCard, Blackout, Undo, Redo,
     Screens  // the list of monitors above its button; the bar handles it itself
 };
 
@@ -53,7 +54,22 @@ public:
     void setScreenName(const QString& name);
     const QString& screenName() const { return screenName_; }  // where the video is
     const Picture& picture() const { return picture_; }
-    void setPicture(const Picture& picture);
+    void setPicture(const Picture& picture);  // one step for Undo, or a part of the one being made
+    // The next change starts a new step. soft: only after a pause, so that a row of key presses is one.
+    void newStep(bool soft = false);
+    bool canUndo() const { return !undo_.isEmpty(); }
+    bool canRedo() const { return !redo_.isEmpty(); }
+
+    // Colour and geometry are kept apart.
+    const QList<Preset>& presets(bool geometry) const { return geometry ? settings_.geometryPresets : settings_.colourPresets; }
+    bool usesPreset(bool geometry, const Preset& preset) const;  // the picture looks like this now
+    void applyPreset(bool geometry, int index);
+    void savePreset(bool geometry, const QString& name);  // a known name is replaced
+    void renamePreset(bool geometry, int index, const QString& name);
+    void removePreset(bool geometry, int index);
+
+    render::TestCard testCard() const { return testCard_; }
+    bool blackout() const { return blackout_; }
 
     // Keystone editing: the crosshair stands on the output while it is on.
     void setKeystone(bool on);
@@ -73,6 +89,7 @@ public:
     void setCrosshair(bool on);  // the guides
     void setLinked(bool Settings::* pair, bool on);  // sliders that move together
     void setCrosshairWidth(int pixels);
+    bool endsSoon() const;  // the current file is about to end: its progress is shown in red
     void setCrosshairColor(bool picture, const QColor& color);  // picture: of the picture corners
     void saveLater();
     void saveNow();
@@ -86,6 +103,9 @@ signals:
 
 private:
     void applyView();
+    void step(QList<Picture>& from, QList<Picture>& to);
+    QList<Preset>& ownPresets(bool geometry) { return geometry ? settings_.geometryPresets : settings_.colourPresets; }
+    void presetsChanged();
     void mark(Action action);  // In and Out of the playing file
     void storeTrim(const QString& file, Trim trim);
     void select(int corner);   // the crosshair jumps there
@@ -102,6 +122,11 @@ private:
     bool heldPaused_ = false;
     QSize simulated_;
     Picture picture_;
+    QList<Picture> undo_, redo_;  // of the current screen, oldest first
+    bool newStep_ = true;
+    QElapsedTimer lastChange_;
+    render::TestCard testCard_ = render::TestCard::None;
+    bool blackout_ = false;
     QString screenName_;
     bool keystone_ = false, dragging_ = false;
     int corner_ = 0;

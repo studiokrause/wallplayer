@@ -52,21 +52,27 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent)
     sound->setContentsMargins(12, 0, 0, 0);
     sound->setSpacing(6);
     top->addWidget(loudness_);
+    mute_ = mark(Action::Mute);
+    mute_->setObjectName("mute");
+    mute_->setCheckable(true);
+    mute_->setIcon(iconOf(Icon::Mute, Theme::t1, 16));
+    sound->addWidget(mute_);
     auto* caption = new QLabel(T("Volume").toUpper());
     caption->setObjectName("dim");
     sound->addWidget(caption);
     volume_ = new Fader;
     volume_->setRange(0, 100);
     volume_->setFixedWidth(160);
+    volume_->setToolTip(T("Drag with the right button: ten times finer"));
     sound->addWidget(volume_);
     percent_ = new QLabel;
     percent_->setFixedWidth(38);
     sound->addWidget(percent_);
-    auto* loudness = new QPushButton(T("Reset"));
-    loudness->setObjectName("reset");
-    loudness->setFocusPolicy(Qt::NoFocus);
-    sound->addWidget(loudness);
-    connect(loudness, &QPushButton::clicked, this, [this] { core_->setVolume(Settings{}.volume); });
+    fullVolume_ = new QPushButton(T("Reset"));
+    fullVolume_->setObjectName("reset");
+    fullVolume_->setFocusPolicy(Qt::NoFocus);
+    sound->addWidget(fullVolume_);
+    connect(fullVolume_, &QPushButton::clicked, this, [this] { core_->setVolume(Settings{}.volume); });
     connect(seek_, &SeekBar::seek, this, [this](double s) { core_->engine()->seekTo(s); });
     connect(seek_, &SeekBar::markHeld, this, [this] { core_->holdMark(); });
     connect(seek_, &SeekBar::markMoved, this, [this](double s) { core_->moveMark(s); });
@@ -80,7 +86,7 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent)
     column->addLayout(rows_);
     column->setSizeConstraint(QLayout::SetNoConstraint);
     setMinimumWidth(320);
-    const auto group = [this](QColor tint, std::initializer_list<Action> actions) {
+    const auto group = [this](QColor tint, const QList<Action>& actions) {
         QList<ControlButton*> members;
         for (Action action : actions) {
             auto* b = new ControlButton(this);
@@ -101,16 +107,20 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent)
         }
         groups_ << members;
     };
+    // Only what is needed during a show. Everything else has a place in the windows, and a key.
     group(QColor(0x9aa8bd), {Action::OpenFiles});
-    group(QColor(0x4aa3f0), {Action::PlayStop, Action::Pause, Action::Previous, Action::Back, Action::Forward,
-                             Action::Next, Action::Loop, Action::Playlist});
-    group(QColor(0xb98be0), {Action::Colour, Action::Geometry});
-    group(QColor(0x34c2b0), {Action::Mute, Action::VolumeDown, Action::VolumeUp});
-    // Full screen, and where the picture goes.
-    group(QColor(0xdcb354), {Action::FullScreen, Action::Screens});
+    // The list and the correction are always open on the two-screen panel: no buttons for them there.
+    QList<Action> playback{Action::PlayStop, Action::Pause, Action::Previous, Action::Back, Action::Forward,
+                           Action::Next, Action::Loop};
+    if (withHide) playback << Action::Playlist;
+    group(QColor(0x4aa3f0), playback);
+    QList<Action> picture{Action::TestCard, Action::Blackout};
+    if (withHide) picture.prepend(Action::Picture);
+    group(QColor(0xb98be0), picture);
+    group(QColor(0xdcb354), {Action::Screens});
     if (withHide) group(QColor(0x8c8c8c), {Action::ToggleUi});
-    group(QColor(0x8c8c8c), {Action::AppSettings});
     group(QColor(0xe06060), {Action::Quit});
+    group(QColor(0x8c8c8c), {Action::AppSettings});
 
     connect(core_, &AppCore::changed, this, &ControlBar::refresh);
     connect(core_, &AppCore::pictureChanged, this, &ControlBar::refresh);  // moved to another monitor
@@ -129,7 +139,7 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent)
         }
         MpvPlayer* p = core_->engine()->current();
         const Trim trim = core_->engine()->trim();
-        seek_->set(p->position(), p->duration(), trim.in, trim.out);
+        seek_->set(p->position(), p->duration(), trim.in, trim.out, core_->endsSoon());
     });
     timer->start(100);
     refresh();
@@ -175,7 +185,7 @@ bool ControlBar::arrange(int width) {
     int used = 0;
     for (int i = 0; i < widths.size(); ++i) {
         int wide = widths[i], count = 1;
-        // Hide, Settings and Close stay together: none should be left alone in a row.
+        // Hide, Close and Settings stay together: none should be left alone in a row.
         if (i == widths.size() - (withHide_ ? 3 : 2)) {
             while (i + 1 < widths.size()) {
                 wide += apart + widths[++i];
@@ -271,17 +281,20 @@ void ControlBar::refresh() {
                                                                         : T("Loop: list");
             if (s.loop != Engine::Loop::Off) accent = Theme::orange;
             break;
-        case Action::Mute:
-            icon = Icon::Mute;
-            caption = T("Mute");
-            if (s.muted) accent = Theme::red;
-            break;
-        case Action::VolumeDown: icon = Icon::VolumeDown; caption = T("Quieter"); break;
-        case Action::VolumeUp: icon = Icon::VolumeUp; caption = T("Louder"); break;
         case Action::Playlist: icon = Icon::Playlist; caption = T("Playlist"); break;
-        case Action::Colour: icon = Icon::Colour; caption = T("Colour"); break;
-        case Action::Geometry: icon = Icon::Geometry; caption = T("Geometry"); break;
-        case Action::FullScreen: icon = Icon::FullScreen; caption = T("Full screen"); break;
+        case Action::Picture: icon = Icon::Sliders; caption = T("Correction"); break;
+        case Action::TestCard:
+            icon = Icon::TestCard;
+            caption = core_->testCard() == render::TestCard::Grid     ? T("Grid")
+                      : core_->testCard() == render::TestCard::Colour ? T("Colours")
+                                                                      : T("Test card");
+            if (core_->testCard() != render::TestCard::None) accent = Theme::orange;
+            break;
+        case Action::Blackout:
+            icon = Icon::Blackout;
+            caption = T("Blackout");
+            if (core_->blackout()) accent = Theme::red;
+            break;
         case Action::ToggleUi: icon = Icon::Hide; caption = T("Hide"); break;
         case Action::Screens:
             button->set(Icon::Monitor, T("Screens"), {});
@@ -306,9 +319,9 @@ void ControlBar::refresh() {
         case Action::Next: hint = "Next file on the list"; break;
         case Action::Loop: hint = "Click to change: the whole list, one file, no loop"; break;
         case Action::Playlist: hint = "Add, remove and reorder files"; break;
-        case Action::Colour: hint = "Black and white point, gamma, contrast, saturation"; break;
-        case Action::Geometry: hint = "Keystone (corner pin), rotation, mirroring, cropping"; break;
-        case Action::FullScreen: hint = "Full screen or a window"; break;
+        case Action::Picture: hint = "Colour and geometry of the picture: C and G open them directly"; break;
+        case Action::TestCard: hint = "Click to change: grid, colours, back to the video"; break;
+        case Action::Blackout: hint = "Fades the picture to black and back; playback and sound go on"; break;
         case Action::ToggleUi: hint = "Hide all controls; Tab or a double click brings them back"; break;
         default: break;
         }
@@ -316,12 +329,15 @@ void ControlBar::refresh() {
     }
     const QSignalBlocker block(volume_);
     volume_->setValue(s.volume);
+    fullVolume_->setEnabled(s.volume != Settings{}.volume);
     percent_->setText(QStringLiteral("%1%").arg(s.volume));
     const Trim trim = e->trim();
     const auto text = [](const char* name, Action action) { return T(name) + "  (" + Shortcuts::label(action) + ")"; };
     in_->setText(text("In point", Action::MarkIn));
     out_->setText(text("Out point", Action::MarkOut));
     clear_->setText(text("Clear In/Out", Action::ClearMarks));
+    mute_->setText(QStringLiteral(" ") + text("Mute", Action::Mute));
+    mute_->setChecked(s.muted);
     in_->setChecked(trim.in > 0);
     out_->setChecked(trim.out > 0);
     // Longer captions or another monitor can need another row.

@@ -23,6 +23,9 @@ inline const QList<Entry>& all() {
         {Action::OpenFiles, Qt::CTRL | Qt::Key_O},
         {Action::AppSettings, Qt::CTRL | Qt::Key_Comma},
         {Action::MarkIn, Qt::Key_I},          {Action::MarkOut, Qt::Key_O},     {Action::ClearMarks, Qt::Key_X},
+        {Action::TestCard, Qt::Key_T},        {Action::Blackout, Qt::Key_B},
+        {Action::Undo, Qt::CTRL | Qt::Key_Z}, {Action::Redo, Qt::CTRL | Qt::Key_Y},
+        {Action::Redo, Qt::CTRL | Qt::SHIFT | Qt::Key_Z},
         {Action::Monitor1, Qt::CTRL | Qt::Key_1}, {Action::Monitor2, Qt::CTRL | Qt::Key_2},
         {Action::Monitor3, Qt::CTRL | Qt::Key_3}, {Action::Monitor4, Qt::CTRL | Qt::Key_4},
     };
@@ -36,6 +39,7 @@ inline QString label(Action action) {
     case Action::Pause: return "Space";
     case Action::Back: return "←";
     case Action::Forward: return "→";
+    case Action::Picture: return "C / G";
     case Action::Previous: return "PgUp";
     case Action::Next: return "PgDn";
     case Action::VolumeUp: return "↑";

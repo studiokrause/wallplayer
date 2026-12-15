@@ -17,7 +17,14 @@ $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
 Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64' | Out-Null
 
-cmake -S $root -B "$root\build" -G Ninja "-DCMAKE_BUILD_TYPE=$Config" "-DCMAKE_PREFIX_PATH=$QtDir"
+# An update of Visual Studio moves the compiler: the old path in the cache would stop CMake.
+$fresh = @()
+$cache = "$root\build\CMakeCache.txt"
+if (Test-Path $cache) {
+    $known = (Select-String -Path $cache -Pattern '^CMAKE_CXX_COMPILER:\w+=(.+)$').Matches
+    if ($known -and -not (Test-Path -LiteralPath $known[0].Groups[1].Value)) { $fresh = @('--fresh') }
+}
+cmake @fresh -S $root -B "$root\build" -G Ninja "-DCMAKE_BUILD_TYPE=$Config" "-DCMAKE_PREFIX_PATH=$QtDir"
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 cmake --build "$root\build"
 if ($LASTEXITCODE) { exit $LASTEXITCODE }

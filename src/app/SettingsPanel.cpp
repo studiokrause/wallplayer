@@ -73,19 +73,35 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
     grid->addWidget(seconds, 2, 1);
     connect(seconds, &QSpinBox::valueChanged, this, [this](int v) { core_->setPictureSeconds(v); });
 
+    auto* warning = new QSpinBox;
+    warning->setRange(0, 600);
+    warning->setSuffix(QStringLiteral(" s"));
+    warning->setSpecialValueText(T("never"));
+    warning->setValue(core_->settings().endWarning);
+    warning->setFocusPolicy(Qt::ClickFocus);
+    warning->setKeyboardTracking(false);
+    warning->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    warning->setToolTip(T("In the playlist and on the position bar. The Out point counts as the end."));
+    grid->addWidget(new QLabel(T("The progress bar turns red before the end by")), 3, 0);
+    grid->addWidget(warning, 3, 1);
+    connect(warning, &QSpinBox::valueChanged, this, [this](int v) {
+        core_->settings().endWarning = v;
+        core_->saveLater();
+    });
+
     auto* line = new QSpinBox;
     line->setRange(1, 10);
     line->setSuffix(QStringLiteral(" px"));
     line->setValue(core_->settings().crosshairWidth);
     line->setFocusPolicy(Qt::ClickFocus);
-    grid->addWidget(new QLabel(T("Guide line width")), 3, 0);
-    grid->addWidget(line, 3, 1);
+    grid->addWidget(new QLabel(T("Guide line width")), 4, 0);
+    grid->addWidget(line, 4, 1);
     connect(line, &QSpinBox::valueChanged, this, [this](int v) { core_->setCrosshairWidth(v); });
 
     auto* guides = new QCheckBox(T("Show guides"));
     guides->setFocusPolicy(Qt::NoFocus);
     guides->setChecked(core_->settings().crosshair);
-    grid->addWidget(guides, 4, 0, 1, 2);
+    grid->addWidget(guides, 5, 0, 1, 2);
     connect(guides, &QCheckBox::clicked, this, [this](bool on) { core_->setCrosshair(on); });
     connect(core_, &AppCore::pictureChanged, guides, [this, guides] { guides->setChecked(core_->settings().crosshair); });
 
@@ -136,8 +152,8 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
         grid->addWidget(new QLabel(T(name)), row, 0);
         grid->addLayout(line, row, 1);
     };
-    colours("Colour of the dragged corner", false, 5);
-    colours("Colour of the picture corners", true, 6);
+    colours("Colour of the dragged corner", false, 6);
+    colours("Colour of the picture corners", true, 7);
 
     auto* folder = new QLabel;
     folder->setObjectName("dim");
@@ -160,8 +176,8 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
     pick->addWidget(folder, 1);
     pick->addWidget(browse);
     pick->addWidget(clear);
-    grid->addWidget(new QLabel(T("Default folder for media files")), 7, 0);
-    grid->addLayout(pick, 7, 1);
+    grid->addWidget(new QLabel(T("Default folder for media files")), 8, 0);
+    grid->addLayout(pick, 8, 1);
     connect(browse, &QPushButton::clicked, this, [this, showFolder] {
         const QString dir = QFileDialog::getExistingDirectory(this, {}, core_->fileFolder());
         if (dir.isEmpty()) return;
