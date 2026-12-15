@@ -14,7 +14,7 @@ the other one.
 - **[Download — latest release](https://github.com/studiokrause/wallplayer/releases/latest)**: installer or portable ZIP
 - **[Documentation — user guide](docs/User-Guide.md)**
   - [Starting](docs/User-Guide.md#starting) · [A single file](docs/User-Guide.md#a-single-file) · [Settings](docs/User-Guide.md#settings)
-  - [Playlist](docs/User-Guide.md#playlist) · [In and Out points](docs/User-Guide.md#in-and-out-points) · [Geometry and keystone](docs/User-Guide.md#geometry-and-keystone) · [Choosing the monitor](docs/User-Guide.md#choosing-the-monitor)
+  - [Playlist](docs/User-Guide.md#playlist) · [In and Out points](docs/User-Guide.md#in-and-out-points) · [Geometry and keystone](docs/User-Guide.md#geometry-and-keystone) · [Choosing the monitor](docs/User-Guide.md#choosing-the-monitor) · [Portrait output](docs/User-Guide.md#portrait-output)
   - **[Keyboard](docs/User-Guide.md#keys)**
 
 [GPL-3.0 License](LICENSE) · [Changelog / version history](CHANGELOG.md)
@@ -24,6 +24,7 @@ the other one.
 ## Contents
 
 - [Features](#features)
+- [Portrait projection](#portrait-projection)
 - [Screenshots](#screenshots)
 - [Requirements](#requirements)
 - [Installation](#installation)
@@ -47,11 +48,31 @@ the other one.
   through the geometry and colour settings. **Blackout** (D) fades the picture to black and back.
 - **Screens**: a "Screens" button lists the monitors and moves the picture there; it also ends a duplicated
   desktop. With a second screen the picture goes there and the control panel stays on the first one.
+- **Portrait projection**: for a projector or screen standing on its side the control panel changes to a [layout of its own](#portrait-projection).
 - **Playlist**: thumbnails, the progress of the file on screen turning red before its end, drag and drop, group operations with checkboxes, `.vwplaylist` files.
 - **In and Out points** for every file, set with keys or dragged on the position bar.
 - **Everyday player**: open a single file from Explorer and it plays full screen at once; long paths and
   network shares. Registered files get icons with their format (MP4, MOV, JPG...) written on them.
 - **Languages**: English, Polish, German, Spanish, Italian and French.
+
+## Portrait projection
+
+When the picture goes to a portrait screen (a projector or a monitor turned on its side, 1080 × 1920 for example),
+the control panel on the first screen takes a layout made for it:
+
+![Control panel with a portrait output](docs/screenshots/portrait-panel.jpg)
+
+- **Preview** almost as high as the window, so a tall picture is not a narrow strip. Corners can be dragged on it.
+- **Playlist** at the left; the position bar, In and Out points and the volume under the preview.
+- **All buttons in one column** at the right, each with its key, under the time played and the time left.
+- **Colour** (C) and **Geometry** (G) open in a floating window beside the preview. Drag it anywhere, the place is
+  remembered; the same key, the X or Esc closes it.
+
+![Geometry in the floating window, with a portrait output](docs/screenshots/portrait-geometry.jpg)
+
+There is nothing to switch on: the program looks at the orientation set in Windows, also when the screen is turned
+while it runs, and goes back to the usual panel with a landscape screen. To look at it without such a screen, see
+[Portrait output](docs/User-Guide.md#portrait-output) in the guide.
 
 ## Screenshots
 

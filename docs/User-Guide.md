@@ -34,7 +34,8 @@ when the button is let go.
 
 ## Portrait screens
 
-The bar keeps the size of its icons, captions and keys and takes two or more rows when the screen is narrow.
+With two screens the control panel has a layout of its own, see [Portrait output](#portrait-output). With one screen
+the bar keeps the size of its icons, captions and keys and takes two or more rows when the screen is narrow.
 To see it on a landscape monitor, start `WallPlayer.exe --simulate 1080x1920 <files>`. The simulation has
 its own settings and can run beside the player.
 
@@ -86,9 +87,26 @@ stays on the first one.
 The line between the preview and the colour and geometry controls can be dragged: lower controls scroll,
 and the preview gets the room. The height is remembered.
 
-When the output screen is portrait, the panel changes by itself: the playlist, a preview almost as high as the window
-with the position bar under it, and all buttons in one column at the right. **C** and **G** open colour and geometry
-in a window that can be dragged anywhere; its place is remembered. The same key, the X or **Esc** closes it.
+### Portrait output
+
+When the output screen is portrait (higher than wide), the panel changes by itself:
+
+- **Left**: the playlist.
+- **Middle**: the preview, almost as high as the window. Under it the position bar with the In and Out points, mute
+  and volume; on a narrow window the volume takes a second row.
+- **Right**: the time played and the time left, then all buttons in one column. "Close" and "Settings" are at the
+  bottom, away from the buttons used during a show.
+- **Colour and geometry** are not part of the panel here. **C** and **G**, or their buttons, open them in a window
+  that can be dragged anywhere; its place is remembered. The same key, the X or **Esc** closes it. On a Full HD
+  screen it fits beside the preview, on a smaller one it covers a part of it.
+
+Turn the screen in Windows (Settings, Display, Display orientation), not with "Rotate 90°" in the geometry: that one
+turns the picture only. The panel follows at once, also while a file plays. A landscape film on a portrait screen
+leaves black bars; "Fit: fill" in the geometry fills the screen and cuts the sides.
+
+Pictures of this layout are in the [README](https://github.com/studiokrause/wallplayer#portrait-projection). To try it
+without a portrait screen, use two monitors and start `WallPlayer.exe --simulate 600x1060 --screen 1 <files>`
+(screens are counted from 0; choose a height that the second monitor has).
 
 ## Choosing the monitor
 
