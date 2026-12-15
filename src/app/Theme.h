@@ -61,6 +61,8 @@ QSlider { background:transparent; }
 QListWidget { background:#1a1a1a; border:0; outline:0; }
 QListWidget::item { border-bottom:1px solid #262626; }
 QListWidget::item:selected { background:#4a4a4a; }
+QPushButton#closeWindow { background:transparent; border:0; border-radius:0; padding:0; min-height:0; font-size:14px; color:#d6d6d6; }
+QPushButton#closeWindow:hover { background:#e0242b; color:#ffffff; }
 QLabel#grip { background:#333; color:#f0f0f0; font-weight:700; padding:5px 10px; border-bottom:1px solid #151515; }
 QSpinBox { background:#1a1a1a; border:1px solid #3a3a3a; border-radius:2px; padding:0 4px; min-height:18px; }
 QSpinBox:focus { border-color:#e8842a; }

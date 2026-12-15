@@ -20,6 +20,8 @@
   blackout together; mute beside the volume slider; "Close", then "Settings" at the end. Louder and quieter stay
   on their keys. Full screen moved to the "Screens" list, which has larger buttons.
 - New icons for screens, blackout, hide and settings.
+- "Add files" and "Add folder" show their keys (Ins, Shift+Ins) on the buttons.
+- The playlist and picture settings windows have an X in their header that closes them.
 
 ## 1.4 - 2026-12-13
 

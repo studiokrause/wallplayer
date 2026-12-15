@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <functional>
 #include <QHash>
 #include <QPointer>
 #include <QScreen>
@@ -51,7 +52,8 @@ private:
     void chooseDefaultPlayer();
     void quit();
     // A frameless window on the video; with a title it gets a header to drag it by.
-    QWidget* overlay(QWidget* content, const QString& title = {}, const QString& key = {});
+    QWidget* overlay(QWidget* content, const QString& title = {}, const QString& key = {},
+                     std::function<void()> closed = {});  // with it, an X in the header
     void put(QWidget* window, const QString& key, QRect usual);  // where the person left it, or usual
     void shade();  // the bar fades while the mouse is elsewhere
     void uncover(bool on);  // nothing over the picture while a corner is dragged

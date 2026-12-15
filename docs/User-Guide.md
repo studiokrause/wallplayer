@@ -74,7 +74,7 @@ added to the playlist and the first of them plays; a playlist chosen on its own 
 it never leaves full screen.
 
 The playlist and the picture settings are see-through windows: drag them by their header, the place is
-remembered. The bar is slightly see-through while the mouse is not on it. Both can be made solid in the settings.
+remembered. The X in the header closes them, as Esc does. The bar is slightly see-through while the mouse is not on it. Both can be made solid in the settings.
 
 ## Two screens
 

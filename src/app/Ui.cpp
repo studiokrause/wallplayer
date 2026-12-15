@@ -37,11 +37,18 @@ constexpr double seeThrough = 0.95;  // 5%, for the windows and for the bar with
 // The title strip of an overlay window: dragging it moves the window.
 class Header : public QLabel {
 public:
-    Header(const QString& title, std::function<void(QPoint)> dropped)
+    Header(const QString& title, std::function<void(QPoint)> dropped, std::function<void()> closed)
         : QLabel(QStringLiteral("⠿   ") + title), dropped_(std::move(dropped)) {
         setObjectName("grip");
         setAttribute(Qt::WA_StyledBackground);
         setCursor(Qt::SizeAllCursor);
+        if (!closed) return;
+        close_ = new QPushButton(QStringLiteral("✕"), this);
+        close_->setObjectName("closeWindow");
+        close_->setFocusPolicy(Qt::NoFocus);
+        close_->setCursor(Qt::ArrowCursor);
+        close_->setToolTip(T("Close") + QStringLiteral(" (Esc)"));
+        QObject::connect(close_, &QPushButton::clicked, close_, std::move(closed));
     }
 
 protected:
@@ -58,9 +65,14 @@ protected:
         window()->move(to);
     }
     void mouseReleaseEvent(QMouseEvent*) override { dropped_(window()->pos()); }
+    void resizeEvent(QResizeEvent* e) override {
+        QLabel::resizeEvent(e);
+        if (close_) close_->setGeometry(width() - height() * 3 / 2, 0, height() * 3 / 2, height());
+    }
 
 private:
     std::function<void(QPoint)> dropped_;
+    QPushButton* close_ = nullptr;
     QPoint from_;
 };
 }  // namespace
@@ -73,7 +85,7 @@ Ui::~Ui() {
 }
 
 // A frameless window that lies on the video without resizing it.
-QWidget* Ui::overlay(QWidget* content, const QString& title, const QString& key) {
+QWidget* Ui::overlay(QWidget* content, const QString& title, const QString& key, std::function<void()> closed) {
     auto* window = new QWidget(nullptr, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
     auto* layout = new QVBoxLayout(window);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -83,7 +95,7 @@ QWidget* Ui::overlay(QWidget* content, const QString& title, const QString& key)
             if (key.isEmpty() || !output_) return;
             core_->settings().windows.insert(key, at - output_->geometry().topLeft());
             core_->saveLater();
-        }));
+        }, std::move(closed)));
     }
     layout->addWidget(content);
     window->setAttribute(Qt::WA_ShowWithoutActivating);
@@ -98,10 +110,10 @@ void Ui::build() {
     controls_->rowsChanged = [this] { place(); };
     bar_->installEventFilter(this);
     auto* list = new PlaylistView(core_, thumbs_);
-    playlist_ = overlay(list, T("Playlist"), "playlist");
+    playlist_ = overlay(list, T("Playlist"), "playlist", [this] { showPlaylist(false); });
     adjustPanel_ = new AdjustPanel(core_);
     adjustPanel_->heightChanged = [this] { place(); };
-    adjust_ = overlay(adjustPanel_, T("Picture settings"), "picture");
+    adjust_ = overlay(adjustPanel_, T("Picture settings"), "picture", [this] { showAdjust(false, false); });
     auto* settings = new SettingsPanel(core_);
     settings_ = overlay(settings, T("Settings"));
     settings->closed = [this] { showSettings(false); };

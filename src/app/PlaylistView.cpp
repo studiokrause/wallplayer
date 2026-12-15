@@ -178,16 +178,16 @@ PlaylistView::PlaylistView(AppCore* core, Thumbnailer* thumbs, QWidget* parent)
     grid->setSpacing(4);
     column->addLayout(grid);
     const auto button = [this, grid](const char* text, int row, int col, auto action, int columns = 1,
-                                     const char* hint = nullptr) {
-        auto* b = new QPushButton(T(text));
+                                     const char* hint = nullptr, const char* key = nullptr) {
+        auto* b = new QPushButton(T(text) + (key ? QStringLiteral("  (%1)").arg(QLatin1String(key)) : QString()));
         b->setFocusPolicy(Qt::NoFocus);
-        if (hint) b->setToolTip(QString(hint) == "Ins" ? QStringLiteral("Ins") : T(hint));
+        if (hint) b->setToolTip(T(hint));
         grid->addWidget(b, row, col, 1, columns);
         connect(b, &QPushButton::clicked, this, action);
         return b;
     };
-    button("Add files", 0, 0, [this] { addFiles(); }, 1, "Ins")->setObjectName("add");
-    button("Add folder", 0, 1, [this] { addFolder(); }, 1, "Adds everything in a folder, subfolders too (Shift+Ins)")->setObjectName("add");
+    button("Add files", 0, 0, [this] { addFiles(); }, 1, nullptr, "Ins")->setObjectName("add");
+    button("Add folder", 0, 1, [this] { addFolder(); }, 1, "Adds everything in a folder, subfolders too", "Shift+Ins")->setObjectName("add");
     remove_ = button("Remove ticked", 1, 0, [this] { removeSelected(); }, 1,
            "Removes the ticked or highlighted files from the list, not from the disk");
     remove_->setObjectName("resetAll");  // orange while there is something to remove
