@@ -85,7 +85,7 @@ SettingsPanel::SettingsPanel(AppCore* core, QWidget* parent) : QWidget(parent), 
         if (languageChanged) languageChanged();
     });
 
-    option(grid, "Ask before closing", &Settings::askOnClose, false);
+    option(grid, "Ask before closing", &Settings::askOnClose, true);
     auto* looks = group(general, "Look");
     option(looks, "See-through control bar", &Settings::seeThroughBar, true);
     option(looks, "See-through windows", &Settings::seeThroughWindows, true);

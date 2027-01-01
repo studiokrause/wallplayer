@@ -8,6 +8,18 @@
 class QGridLayout;
 
 // Colour and geometry controls of the current output screen.
+// Presets of one kind, for the row of buttons that shows them.
+struct PresetList {
+    std::function<QStringList()> names;
+    std::function<void(int)> apply;
+    std::function<void(const QString&)> save;  // a known name is replaced
+    std::function<void(int, const QString&)> rename;
+    std::function<void(int)> remove;
+    std::function<bool(int)> used;         // the present state looks like it
+    std::function<QString(int)> contents;  // for the tooltip
+    const char* saveHint = "";
+};
+
 class AdjustPanel : public QTabWidget {
 public:
     explicit AdjustPanel(AppCore* core, QWidget* parent = nullptr);
@@ -28,14 +40,16 @@ private:
     // Sets one side of a pair and, when linked, gives the other the same value.
     void setPaired(bool Settings::* pair, double& moved, double& other, double value) const;
     QWidget* presetRow(bool geometry);
+    QWidget* presetRow(const PresetList& list);
     QWidget* scrolled(QWidget* page);
     QWidget* colourTab();
     QWidget* cornerFields();
     QWidget* geometryTab();
+    QWidget* masksTab();
     void refresh();
     QString contents(bool geometry, const Picture& picture) const;
-    void askRemove(bool geometry, int index);
-    void askName(bool geometry, int index);  // index -1: save under a new name
+    void askRemove(const PresetList& list, int index);
+    void askName(const PresetList& list, int index);  // index -1: save under a new name
 
     AppCore* core_;
     QList<std::function<void()>> refreshers_;

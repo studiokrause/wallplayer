@@ -13,6 +13,8 @@ if (-not $QtDir) { throw 'Qt not found (C:\Qt\<version>\msvc*_64). Pass -QtDir.'
 
 & "$PSScriptRoot\get-mpv.ps1"
 
+# A stray quote in PATH (left by some installers) breaks the Visual Studio batch files.
+$env:PATH = $env:PATH -replace '"', ''
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
 Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
 Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64' | Out-Null

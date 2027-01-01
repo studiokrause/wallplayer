@@ -18,6 +18,7 @@
 #include <cmath>
 #include <memory>
 
+#include "app/MaskEditor.h"
 #include "app/Shortcuts.h"
 #include "app/Widgets.h"
 #include "core/Lang.h"
@@ -26,6 +27,7 @@ AdjustPanel::AdjustPanel(AppCore* core, QWidget* parent) : QTabWidget(parent), c
     setFocusPolicy(Qt::NoFocus);
     addTab(scrolled(colourTab()), QString());
     addTab(scrolled(geometryTab()), QString());
+    addTab(masksTab(), QString());  // no scrolling: the wheel zooms the drawing
     // Undo and redo, beside the tabs: they count for both.
     auto* steps = new QWidget;
     auto* row = new QHBoxLayout(steps);
@@ -40,12 +42,17 @@ AdjustPanel::AdjustPanel(AppCore* core, QWidget* parent) : QTabWidget(parent), c
         b->setIconSize(QSize(16, 16));
         row->addWidget(b);
         connect(b, &QPushButton::clicked, this, [this, action] { core_->command(action); });
-        refreshers_.append([this, b, redo] { b->setEnabled(redo ? core_->canRedo() : core_->canUndo()); });
+        refreshers_.append([this, b, redo] {
+            // On the masks tab they take back the masks.
+            const bool masks = currentIndex() == 2;
+            b->setEnabled(redo ? (masks ? core_->canRedoMasks() : core_->canRedo()) : (masks ? core_->canUndoMasks() : core_->canUndo()));
+        });
     }
     setCornerWidget(steps);
     const auto names = [this, steps] {
         setTabText(0, Shortcuts::withKey(T("Colour"), Action::Colour));
         setTabText(1, Shortcuts::withKey(T("Geometry"), Action::Geometry));
+        setTabText(2, Shortcuts::withKey(T("Masks"), Action::Masks));
         const auto buttons = steps->findChildren<QPushButton*>();
         buttons[0]->setToolTip(Shortcuts::withKey(T("Undo"), Action::Undo));
         buttons[1]->setToolTip(Shortcuts::withKey(T("Redo"), Action::Redo));
@@ -53,6 +60,7 @@ AdjustPanel::AdjustPanel(AppCore* core, QWidget* parent) : QTabWidget(parent), c
     connect(core_, &AppCore::shortcutsChanged, this, names);
     names();
     connect(this, &QTabWidget::currentChanged, this, [this] {
+        refresh();
         if (heightChanged) heightChanged();
     });
     // The guides and corner editing belong to the geometry tab.
@@ -64,7 +72,29 @@ AdjustPanel::AdjustPanel(AppCore* core, QWidget* parent) : QTabWidget(parent), c
         if (tab == 1 && currentIndex() == 1 && isVisible()) core_->setKeystone(true);
     });
     connect(core_, &AppCore::pictureChanged, this, [this] { refresh(); });
+    connect(core_, &AppCore::masksChanged, this, [this] { refresh(); });
     refresh();
+}
+
+QWidget* AdjustPanel::masksTab() {
+    PresetList list;
+    list.names = [this] {
+        QStringList names;
+        for (const mask::Preset& p : core_->maskPresets()) names << p.name;
+        return names;
+    };
+    list.apply = [this](int i) { core_->applyMaskPreset(i); };
+    list.save = [this](const QString& name) { core_->saveMaskPreset(name); };
+    list.rename = [this](int i, const QString& name) { core_->renameMaskPreset(i, name); };
+    list.remove = [this](int i) { core_->removeMaskPreset(i); };
+    list.used = [this](int i) { return core_->maskPresets()[i].set == core_->masks(); };
+    list.contents = [this](int i) {
+        QStringList names;
+        for (const mask::Shape& s : core_->maskPresets()[i].set.shapes) names << (s.additive ? "+ " : "− ") + s.name;
+        return names.isEmpty() ? T("No shapes") : names.join('\n');
+    };
+    list.saveHint = "Keeps all the shapes of this screen under a name";
+    return new MaskEditor(core_, presetRow(list));
 }
 
 int AdjustPanel::wantedHeight() const {
@@ -74,6 +104,24 @@ int AdjustPanel::wantedHeight() const {
 
 // A button for every preset, and one that keeps the present state.
 QWidget* AdjustPanel::presetRow(bool geometry) {
+    PresetList list;
+    list.names = [this, geometry] {
+        QStringList names;
+        for (const Preset& p : core_->presets(geometry)) names << p.name;
+        return names;
+    };
+    list.apply = [this, geometry](int i) { core_->applyPreset(geometry, i); };
+    list.save = [this, geometry](const QString& name) { core_->savePreset(geometry, name); };
+    list.rename = [this, geometry](int i, const QString& name) { core_->renamePreset(geometry, i, name); };
+    list.remove = [this, geometry](int i) { core_->removePreset(geometry, i); };
+    list.used = [this, geometry](int i) { return core_->usesPreset(geometry, core_->presets(geometry)[i]); };
+    list.contents = [this, geometry](int i) { return contents(geometry, core_->presets(geometry)[i].picture); };
+    list.saveHint = geometry ? "Keeps all of the geometry under a name: cropping, scale, shift, corners, rotation, mirroring, fit, smoothing and the linked sliders" : "Keeps the present colour settings under a name";
+    return presetRow(list);
+}
+
+QWidget* AdjustPanel::presetRow(const PresetList& source) {
+    auto list = std::make_shared<PresetList>(source);
     auto* box = new QGroupBox(T("Presets"));
     auto* grid = new QGridLayout(box);
     grid->setContentsMargins(10, 4, 10, 6);
@@ -82,16 +130,14 @@ QWidget* AdjustPanel::presetRow(bool geometry) {
     for (int i = 0; i < columns; ++i) grid->setColumnStretch(i, 1);
     auto* save = new QPushButton("+  " + T("Save…"));
     save->setFocusPolicy(Qt::NoFocus);
-    save->setToolTip(T(geometry ? "Keeps all of the geometry under a name: cropping, scale, shift, corners, rotation, mirroring, fit, smoothing and the linked sliders" : "Keeps the present colour settings under a name"));
-    connect(save, &QPushButton::clicked, this, [this, geometry] { askName(geometry, -1); });
+    save->setToolTip(T(list->saveHint));
+    connect(save, &QPushButton::clicked, this, [this, list] { askName(*list, -1); });
     grid->addWidget(save, 0, 0);
     auto shown = std::make_shared<QStringList>();
     auto buttons = std::make_shared<QList<QPushButton*>>();
     auto cells = std::make_shared<QList<QWidget*>>();
-    refreshers_.append([this, grid, save, geometry, shown, buttons, cells] {
-        const QList<Preset>& list = core_->presets(geometry);
-        QStringList names;
-        for (const Preset& p : list) names << p.name;
+    refreshers_.append([this, grid, save, list, shown, buttons, cells] {
+        const QStringList names = list->names();
         if (names != *shown) {
             *shown = names;
             for (QWidget* cell : std::as_const(*cells)) {
@@ -107,11 +153,11 @@ QWidget* AdjustPanel::presetRow(bool geometry) {
                 b->setCheckable(true);
                 b->setMinimumWidth(60);
                 b->setContextMenuPolicy(Qt::CustomContextMenu);
-                connect(b, &QPushButton::clicked, this, [this, geometry, i] {
-                    core_->applyPreset(geometry, i);
+                connect(b, &QPushButton::clicked, this, [this, list, i] {
+                    list->apply(i);
                     refresh();  // the click has toggled the button
                 });
-                connect(b, &QWidget::customContextMenuRequested, this, [this, b, geometry, i, name = names[i]](QPoint at) {
+                connect(b, &QWidget::customContextMenuRequested, this, [this, b, list, i, name = names[i]](QPoint at) {
                     QMenu menu;
                     menu.setWindowFlag(Qt::WindowStaysOnTopHint);
                     const QAction* update = menu.addAction(T("Update with the present settings"));
@@ -119,16 +165,16 @@ QWidget* AdjustPanel::presetRow(bool geometry) {
                     const QAction* remove = menu.addAction(T("Delete"));
                     const QAction* chosen = menu.exec(b->mapToGlobal(at));
                     if (!chosen) return;
-                    if (chosen == update) core_->savePreset(geometry, name);
-                    if (chosen == rename) askName(geometry, i);
-                    if (chosen == remove) askRemove(geometry, i);
+                    if (chosen == update) list->save(name);
+                    if (chosen == rename) askName(*list, i);
+                    if (chosen == remove) askRemove(*list, i);
                 });
                 auto* remove = new QPushButton(QStringLiteral("✕"));
                 remove->setObjectName("remove");
                 remove->setFocusPolicy(Qt::NoFocus);
                 remove->setFixedWidth(24);
                 remove->setToolTip(T("Delete"));
-                connect(remove, &QPushButton::clicked, this, [this, geometry, i] { askRemove(geometry, i); });
+                connect(remove, &QPushButton::clicked, this, [this, list, i] { askRemove(*list, i); });
                 auto* cell = new QWidget;
                 cell->setAttribute(Qt::WA_TranslucentBackground);
                 auto* pair = new QHBoxLayout(cell);
@@ -144,8 +190,8 @@ QWidget* AdjustPanel::presetRow(bool geometry) {
             QMetaObject::invokeMethod(this, [this] { if (heightChanged) heightChanged(); }, Qt::QueuedConnection);
         }
         for (int i = 0; i < buttons->size(); ++i) {
-            buttons->at(i)->setChecked(core_->usesPreset(geometry, list[i]));
-            buttons->at(i)->setToolTip(list[i].name + '\n' + contents(geometry, list[i].picture) + '\n' +
+            buttons->at(i)->setChecked(list->used(i));
+            buttons->at(i)->setToolTip(names[i] + '\n' + list->contents(i) + '\n' +
                                        T("Click: use it. Right click: update, rename or delete."));
         }
     });
@@ -175,8 +221,8 @@ QString AdjustPanel::contents(bool geometry, const Picture& p) const {
     return lines.join('\n');
 }
 
-void AdjustPanel::askRemove(bool geometry, int index) {
-    const QString name = core_->presets(geometry).value(index).name;
+void AdjustPanel::askRemove(const PresetList& list, int index) {
+    const QString name = list.names().value(index);
     if (name.isEmpty()) return;
     QMessageBox box(QMessageBox::Question, T("Presets"), T("Delete the preset \"%1\"?").arg(name), {}, window());
     box.setTextFormat(Qt::PlainText);
@@ -186,23 +232,23 @@ void AdjustPanel::askRemove(bool geometry, int index) {
     box.setDefaultButton(no);
     box.setWindowFlag(Qt::WindowStaysOnTopHint);
     box.exec();
-    if (box.clickedButton() == yes) core_->removePreset(geometry, index);
+    if (box.clickedButton() == yes) list.remove(index);
 }
 
-void AdjustPanel::askName(bool geometry, int index) {
+void AdjustPanel::askName(const PresetList& list, int index) {
     QInputDialog dialog(window());
     dialog.setWindowFlag(Qt::WindowStaysOnTopHint);
     dialog.setWindowTitle(T("Presets"));
     dialog.setLabelText(T("Name:"));
     dialog.setOkButtonText(T("Save"));
     dialog.setCancelButtonText(T("Cancel"));
-    if (index >= 0) dialog.setTextValue(core_->presets(geometry).value(index).name);
+    if (index >= 0) dialog.setTextValue(list.names().value(index));
     if (dialog.exec() != QDialog::Accepted) return;
     const QString name = dialog.textValue().simplified().left(60);
     if (index >= 0)
-        core_->renamePreset(geometry, index, name);
+        list.rename(index, name);
     else
-        core_->savePreset(geometry, name);
+        list.save(name);
 }
 
 QWidget* AdjustPanel::scrolled(QWidget* page) {

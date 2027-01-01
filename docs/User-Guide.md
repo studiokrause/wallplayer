@@ -43,8 +43,8 @@ its own settings and can run beside the player.
 
 The "Settings" button at the end of the bar (**Ctrl+P**) opens one window with five tabs.
 
-- **General**: the interface language (changes at once), ask before closing, see-through or solid control bar
-  and windows.
+- **General**: the interface language (changes at once), ask before closing (on at first), see-through or solid
+  control bar and windows.
 - **Playback**: how long a picture stays on screen, when the progress bar turns red, the default folder for media
   files (without one, the file windows open in the folder used last, shown there).
 - **Screens and guides**: what to do when a second screen is found (ask, move the picture there, stay), whether
@@ -82,10 +82,14 @@ remembered. The X in the header closes them, as Esc does. The bar is slightly se
 ## Two screens
 
 When an extended desktop is found, the program asks whether to move the picture to the other screen.
-The picture then fills that screen and a control panel with the playlist, a preview and all settings
+The picture then fills that screen and a control panel with the playlist, a large preview and all buttons
 stays on the first one.
-The line between the preview and the colour and geometry controls can be dragged: lower controls scroll,
-and the preview gets the room. The height is remembered.
+**Colour**, **geometry** and **masks** (C, G, K, or their buttons) open in a window over the preview, with
+landscape and portrait screens alike. Drag it by its header anywhere; its place is remembered. The same key, the X
+or **Esc** closes it.
+
+Masks are kept for every screen. When the picture goes to a screen that has none yet, the program asks whether to
+copy the masks of the previous screen to it.
 
 ### Portrait output
 
@@ -96,8 +100,7 @@ When the output screen is portrait (higher than wide), the panel changes by itse
   and volume; on a narrow window the volume takes a second row.
 - **Right**: the time played and the time left, then all buttons in one column. "Close" and "Settings" are at the
   bottom, away from the buttons used during a show.
-- **Colour and geometry** are not part of the panel here. **C** and **G**, or their buttons, open them in a window
-  that can be dragged anywhere; its place is remembered. The same key, the X or **Esc** closes it. On a Full HD
+- **Colour, geometry and masks** open in the same floating window as with a landscape screen. On a Full HD
   screen it fits beside the preview, on a smaller one it covers a part of it.
 
 Turn the screen in Windows (Settings, Display, Display orientation), not with "Rotate 90°" in the geometry: that one
@@ -142,9 +145,13 @@ The letters follow Winamp, except that Space plays and pauses. These are the key
 | Ins / Shift+Ins | add files / a folder while the playlist is open |
 | C | colour panel |
 | G | geometry panel |
+| K | masks panel |
+| Ctrl+D | duplicate the selected masks (in the masks panel) |
+| Ctrl+G / Ctrl+Shift+G | group / ungroup the selected masks |
+| F2 | rename the selected mask |
 | T | test card, grid, video |
 | D | blackout |
-| Ctrl+Z / Ctrl+Y | undo / redo colour and geometry |
+| Ctrl+Z / Ctrl+Y | undo / redo colour and geometry, or masks while their tab is open |
 | F / F11 | full screen or a window (also in the "Screens" list) |
 | L / Ctrl+O | open files |
 | Shift+L | add a folder |
@@ -201,6 +208,60 @@ Rotation, mirroring, cropping and the scaling filter are in the same panel. Colo
 colour panel (**C**). Both are remembered separately for every screen. Every slider, the volume one too, has a
 "Reset" button that returns it to the neutral value; it is orange while the value differs from that. Dragged
 with the right mouse button, a slider moves ten times slower and does not jump to the mouse.
+
+## Masks
+
+Masks black out parts of the output: a window that must stay dark, the sky above a roof, the edge of a screen. Open
+them with **K** or the "Masks" button; they are the third tab beside colour and geometry.
+
+![The masks tab](screenshots/masks.jpg)
+
+**Shapes.** "+ Rectangle" and "+ Ellipse" put a shape in the middle of the screen. "Draw" makes a polygon: click
+point after point and close it on the first point, with a double click or with Enter. "+ SVG…" reads rectangles,
+circles, ellipses, polygons and paths from an SVG file; curves become short straight lines. An SVG with several
+shapes comes in as a group named after the file. "+ Image…" takes a PNG or JPG as a mask and asks which part of
+it says how much of the picture is seen: the transparency (for a PNG with alpha) or the red, green or blue
+channel (for a black and white picture). White shows the picture; "Invert" turns that round.
+
+**Covers and Shows.** A shape either covers the picture ("Covers", black where it is) or brings it back
+("Shows"), also inside the shapes under it. The list at the right is the order of the layers: the top one wins.
+When there are only shapes that show, the picture is seen only inside them. "Soft edge" fades the border of a
+shape over a number of pixels of the output.
+
+**Editing.** With "Select", drag a shape to move it and its handles to change its size (Shift keeps the
+proportions). The round handle above it turns it, with Shift in steps of 15°. The arrow keys move the chosen shapes
+by one pixel, with Shift by ten. "Points" (or a double click on a shape) lets you drag its points; a double click on
+an edge adds a point, a double click on a point or Delete removes it. A rectangle or an ellipse becomes a polygon
+when its points are edited or it is turned.
+
+**Snap.** While "Snap" is on, the edges and the middle of the screen, the edges and middles of the other shapes and
+their points pull what is dragged; a dashed line shows what it snapped to. Hold Alt to place it freely.
+
+**Several shapes.** Ctrl+click adds or takes away one shape, also one of a group; Shift+click adds or takes away a
+whole group. In the list Ctrl and Shift work as usual. The chosen shapes move, scale and turn together. "Group"
+(**Ctrl+G**) keeps them together under one name; a click on one of them then chooses the whole group. "Ungroup"
+(**Ctrl+Shift+G**) parts them. "Duplicate" (**Ctrl+D**) copies the chosen shapes, "Rename" (**F2**) or a double click
+in the list names them, and "Delete" removes them, after a question when there are several. The tick in the list hides
+a shape without deleting it. The right mouse button, on the drawing or in the list, opens all of this in a menu, with
+turns by 90° and by any angle.
+
+**The view.** The drawing shows the screen with half a screen of room on every side, so masks can reach beyond the
+edge. The wheel zooms, the right or middle button (or a drag on an empty place) moves the view, "Fit" shows the
+whole of it again.
+
+**What the output shows.** At the top of the tab:
+
+- **Off**: the whole picture, the masks are ignored.
+- **On**: for the show, black where the masks cover.
+- **Outlines**: for setting up, the whole picture with the outlines of the shapes, in a colour of your choice and
+  2, 5 or 10 pixels wide.
+- **See-through**: for setting up, the covered parts are only darker; the slider sets how dark.
+
+**Follow the geometry.** On at first: the masks move with the corner pin, scale, shift, rotation and mirroring, so
+they stay on the same part of the picture. Off, they stay on the pixels of the output.
+
+**Undo and presets.** **Ctrl+Z** and **Ctrl+Y** undo and redo the last 20 changes of the masks while their tab is
+open. "Save…" keeps the whole set of masks as a preset, as for colour and geometry.
 
 ## Undo
 

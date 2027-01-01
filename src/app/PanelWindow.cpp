@@ -5,11 +5,9 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QScreen>
-#include <QSplitter>
 #include <QTimer>
 #include <QVBoxLayout>
 
-#include "app/AdjustPanel.h"
 #include "app/ControlBar.h"
 #include "app/PlaylistView.h"
 #include "app/Theme.h"
@@ -115,9 +113,6 @@ PanelWindow::PanelWindow(AppCore* core, Thumbnailer* thumbs, QWidget* parent) : 
 
     view_ = new PreviewView(core_, this);
     view_->setMinimumSize(120, 60);
-    adjust_ = new AdjustPanel(core_);
-    adjust_->setParent(this);
-    adjust_->setMinimumHeight(130);
     bar_ = new ControlBar(core_, false, this);
 
     auto* timer = new QTimer(this);
@@ -128,8 +123,8 @@ PanelWindow::PanelWindow(AppCore* core, Thumbnailer* thumbs, QWidget* parent) : 
 
 void PanelWindow::arrange() {
     const bool column = outputSize_.height() > outputSize_.width();
-    if (root_ && column == floating_) return;
-    floating_ = column;
+    if (root_ && column == column_) return;
+    column_ = column;
     auto* root = new QWidget;
     auto* all = new QVBoxLayout(root);
     all->setContentsMargins(0, 0, 0, 0);
@@ -141,7 +136,6 @@ void PanelWindow::arrange() {
     nameCell_->setVisible(!column);  // the list shows it
     view_->setAtRight(column);
     bar_->setColumn(column);
-    split_ = nullptr;
     if (column) {
         auto* across = new QHBoxLayout;
         across->setSpacing(1);
@@ -165,22 +159,10 @@ void PanelWindow::arrange() {
         all->addLayout(middle, 1);
         side_->setFixedWidth(PlaylistView::usualWidth);
         middle->addWidget(side_);
-        // The line between the view and the controls is dragged: a lower panel scrolls, the view grows.
-        split_ = new QSplitter(Qt::Vertical);
-        split_->addWidget(view_);
-        split_->addWidget(adjust_);
-        middle->addWidget(split_, 1);
+        middle->addWidget(view_, 1);
         all->addWidget(bar_);
-        split_->setChildrenCollapsible(false);
-        split_->setHandleWidth(7);
-        connect(split_, &QSplitter::splitterMoved, this, [this] {
-            core_->settings().controlsHeight = split_->sizes().value(1);
-            core_->saveLater();
-        });
     }
     for (QWidget* w : {header_, side_, static_cast<QWidget*>(view_), static_cast<QWidget*>(bar_), bar_->line()}) w->show();
-    if (column) adjust_->setParent(this);
-    adjust_->setVisible(!column);
     layout()->addWidget(root);
     delete root_;  // empty by now
     root_ = root;
@@ -192,11 +174,7 @@ void PanelWindow::arrange() {
 QRect PanelWindow::room() const { return {view_->mapToGlobal(QPoint(0, 0)), view_->size()}; }
 
 void PanelWindow::fit() {
-    if (split_) {
-        const int controls = core_->settings().controlsHeight;
-        split_->setSizes({std::max(0, split_->height() - controls), controls});
-        return;
-    }
+    if (!column_) return;
     // Narrower on a small screen, but never narrower than the words on its buttons.
     side_->setMinimumWidth(std::clamp(playlist_->layout()->minimumSize().width(), 340, PlaylistView::usualWidth));
     side_->setMaximumWidth(PlaylistView::usualWidth);
@@ -207,7 +185,6 @@ void PanelWindow::showEvent(QShowEvent* e) {
     QTimer::singleShot(0, this, [this] { fit(); });
 }
 
-bool PanelWindow::geometryShown() const { return adjust_->currentIndex() == 1; }
 
 void PanelWindow::closeEvent(QCloseEvent* e) {
     e->ignore();  // the program closes, or the person changes their mind
@@ -220,7 +197,7 @@ void PanelWindow::refresh() {
     const double out = core_->engine()->trim().out;
     remaining_->setText(SeekBar::time((out > 0 ? out : p->duration()) - p->position()));
     name_->setText(fontMetrics().elidedText(QFileInfo(core_->engine()->file()).fileName(), Qt::ElideMiddle, std::clamp(header_->width() - 620, 90, 420)));
-    outputCell_->setVisible(!floating() && header_->width() > 640);
+    outputCell_->setVisible(!column_ && header_->width() > 640);
     // The monitor may have been turned in Windows.
     if (output_) setOutput(output_, simulated_);
 }
@@ -237,7 +214,3 @@ void PanelWindow::setOutput(QScreen* screen, QSize simulated) {
                          .arg(size.width() >= size.height() ? T("landscape") : T("portrait")));
 }
 
-void PanelWindow::showAdjust(bool geometry) {
-    geometry ? adjust_->showGeometry() : adjust_->showColour();
-    core_->setKeystone(geometry);
-}

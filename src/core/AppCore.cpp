@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QScreen>
+#include <QThreadPool>
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -32,11 +33,14 @@ AppCore::AppCore(Engine* engine, RenderThread* renderer, QObject* parent)
     connect(&saveTimer_, &QTimer::timeout, this, &AppCore::saveNow);
 }
 
+AppCore::~AppCore() { QThreadPool::globalInstance()->waitForDone(); }  // masks being drawn
+
 void AppCore::saveLater() { saveTimer_.start(); }
 
 void AppCore::saveNow() {
     saveTimer_.stop();
     settings_.pictures.insert(screenName_, picture_);
+    settings_.masks.insert(screenName_, masks_);
     settings_.save();
 }
 
@@ -96,8 +100,8 @@ void AppCore::command(Action action) {
         applyView();
         emit changed();
         break;
-    case Action::Undo: step(undo_, redo_); break;
-    case Action::Redo: step(redo_, undo_); break;
+    case Action::Undo: maskEditing_ ? undoMasks() : step(undo_, redo_); break;
+    case Action::Redo: maskEditing_ ? redoMasks() : step(redo_, undo_); break;
     default: emit uiRequested(action); break;
     }
 }
@@ -324,9 +328,18 @@ void AppCore::playIndex(int index) { engine_->play(files_, index); }
 void AppCore::start() { engine_->play(files_, std::max<int>(0, files_.indexOf(stopped_))); }
 
 void AppCore::setScreenName(const QString& name) {
-    if (!screenName_.isEmpty()) settings_.pictures.insert(screenName_, picture_);
+    if (!screenName_.isEmpty()) {
+        settings_.pictures.insert(screenName_, picture_);
+        settings_.masks.insert(screenName_, masks_);
+    }
     screenName_ = name;
     picture_ = settings_.pictures.value(name);
+    masks_ = settings_.masks.value(name);
+    maskUndo_.clear();
+    maskRedo_.clear();
+    maskStep_ = true;
+    composeMasks();
+    emit masksChanged();
     undo_.clear();  // these steps belong to the other screen
     redo_.clear();
     newStep_ = true;
@@ -506,6 +519,121 @@ void AppCore::nudgeCorner(int dx, int dy, QSize outputPixels) {
     setPicture(p);
 }
 
+void AppCore::setMasks(const mask::Set& set) {
+    if (set == masks_) return;
+    if (maskStep_) {
+        maskUndo_ << masks_;
+        while (maskUndo_.size() > mask::kUndoSteps) maskUndo_.removeFirst();
+        maskRedo_.clear();
+        maskStep_ = false;
+    }
+    const bool follow = set.followGeometry != masks_.followGeometry;
+    masks_ = set;
+    if (follow) applyView();
+    composeMasks();
+    saveLater();
+    emit masksChanged();
+}
+
+void AppCore::stepMasks(QList<mask::Set>& from, QList<mask::Set>& to) {
+    if (from.isEmpty()) return;
+    to << masks_;
+    masks_ = from.takeLast();
+    maskStep_ = true;
+    applyView();
+    composeMasks();
+    saveLater();
+    emit masksChanged();
+}
+
+void AppCore::undoMasks() { stepMasks(maskUndo_, maskRedo_); }
+void AppCore::redoMasks() { stepMasks(maskRedo_, maskUndo_); }
+
+void AppCore::applyMaskPreset(int index) {
+    if (index < 0 || index >= settings_.maskPresets.size()) return;
+    newMaskStep();
+    setMasks(settings_.maskPresets[index].set);
+    newMaskStep();
+}
+
+void AppCore::saveMaskPreset(const QString& name) {
+    if (name.isEmpty()) return;
+    QList<mask::Preset>& list = settings_.maskPresets;
+    const auto known = std::find_if(list.begin(), list.end(), [&name](const mask::Preset& p) { return p.name == name; });
+    if (known != list.end())
+        known->set = masks_;
+    else
+        list << mask::Preset{name, masks_};
+    saveLater();
+    emit masksChanged();
+}
+
+void AppCore::renameMaskPreset(int index, const QString& name) {
+    QList<mask::Preset>& list = settings_.maskPresets;
+    if (name.isEmpty() || index < 0 || index >= list.size()) return;
+    for (int i = 0; i < list.size(); ++i)
+        if (i != index && list[i].name == name) return;  // taken
+    list[index].name = name;
+    saveLater();
+    emit masksChanged();
+}
+
+void AppCore::removeMaskPreset(int index) {
+    if (index < 0 || index >= settings_.maskPresets.size()) return;
+    settings_.maskPresets.removeAt(index);
+    saveLater();
+    emit masksChanged();
+}
+
+void AppCore::setMaskDisplay(mask::Display display) {
+    if (settings_.maskDisplay == display) return;
+    const bool outlines = (display == mask::Display::Outlines) != (settings_.maskDisplay == mask::Display::Outlines);
+    settings_.maskDisplay = display;
+    if (outlines) composeMasks();
+    applyView();
+    saveLater();
+    emit masksChanged();
+}
+
+void AppCore::setMaskOpacity(int percent) {
+    settings_.maskOpacity = std::clamp(percent, 0, 100);
+    applyView();
+    saveLater();
+    emit masksChanged();
+}
+
+void AppCore::setMaskOutline(const QColor& color, int width) {
+    const bool wider = width != settings_.maskOutlineWidth;
+    settings_.maskOutlineColor = color;
+    settings_.maskOutlineWidth = width;
+    if (wider) composeMasks();
+    applyView();
+    saveLater();
+    emit masksChanged();
+}
+
+// Drawing the masks of a large screen takes a while: it is done away from the GUI thread, one at a time,
+// and a change made meanwhile draws them once more when that one is ready.
+void AppCore::composeMasks() {
+    if (composing_) {
+        composeAgain_ = true;
+        return;
+    }
+    composing_ = true;
+    composeAgain_ = false;
+    const mask::Set set = masks_;
+    const QSize pixels = outputPixels();
+    const int outline = settings_.maskDisplay == mask::Display::Outlines ? settings_.maskOutlineWidth : 0;
+    QThreadPool::globalInstance()->start([this, set, pixels, outline] {
+        auto bitmap = mask::compose(set, pixels, outline);
+        QMetaObject::invokeMethod(this, [this, bitmap] {
+            renderer_->setMasks(bitmap);
+            composing_ = false;
+            if (composeAgain_) composeMasks();
+        }, Qt::QueuedConnection);
+    });
+}
+
 void AppCore::applyView() {
     render::ViewParams v;
     v.geometry = picture_.geometry;
@@ -519,5 +647,14 @@ void AppCore::applyView() {
     v.crosshairWidth = settings_.crosshairWidth;
     v.movedColor = settings_.crosshairColor;
     v.pictureColor = settings_.pictureColor;
+    switch (settings_.maskDisplay) {
+    case mask::Display::On: v.maskMode = 1; break;
+    case mask::Display::Outlines: v.maskMode = 2; break;
+    case mask::Display::Translucent: v.maskMode = 3; break;
+    default: v.maskMode = 0; break;
+    }
+    v.maskFollow = masks_.followGeometry;
+    v.maskOpacity = settings_.maskOpacity / 100.f;
+    v.maskColor = settings_.maskOutlineColor;
     renderer_->setParams(v);
 }

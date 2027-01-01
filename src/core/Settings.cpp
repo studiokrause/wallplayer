@@ -93,7 +93,6 @@ void Settings::load() {
     language = o.value("language").toString(language);
     defaultFolder = o.value("defaultFolder").toString();
     lastFolder = o.value("lastFolder").toString();
-    controlsHeight = std::clamp(o.value("controlsHeight").toInt(controlsHeight), 130, 2000);
     const QJsonObject keys = o.value("shortcuts").toObject();
     for (auto it = keys.begin(); it != keys.end(); ++it) {
         QStringList names;
@@ -102,7 +101,7 @@ void Settings::load() {
     }
     seeThroughBar = o.value("seeThroughBar").toBool(seeThroughBar);
     seeThroughWindows = o.value("seeThroughWindows").toBool(seeThroughWindows);
-    askOnClose = o.value("askOnClose").toBool(askOnClose);
+    askOnClose = o.value("askBeforeClosing").toBool(askOnClose);  // "askOnClose" was off for everyone before 2.0
     checkDefault = o.value("checkDefault").toBool(checkDefault);
     endWarning = std::clamp(o.value("endWarning").toInt(endWarning), 0, 600);
     pictureSeconds = std::clamp(o.value("pictureSeconds").toInt(pictureSeconds), 1, 3600);
@@ -150,11 +149,30 @@ void Settings::load() {
     }
     const QJsonObject screens = o.value("screens").toObject();
     for (auto it = screens.begin(); it != screens.end(); ++it) pictures.insert(it.key(), fromJson(it.value().toObject()));
+    const QJsonObject masked = o.value("masks").toObject();
+    for (auto it = masked.begin(); it != masked.end(); ++it) masks.insert(it.key(), mask::fromJson(it.value().toObject()));
+    for (const QJsonValue& v : o.value("maskPresets").toArray())
+        if (const QString title = v.toObject().value("name").toString(); !title.isEmpty())
+            maskPresets << mask::Preset{title, mask::fromJson(v.toObject())};
+    maskDisplay = static_cast<mask::Display>(std::clamp(o.value("maskDisplay").toInt(static_cast<int>(maskDisplay)), 0, 3));
+    maskOpacity = std::clamp(o.value("maskOpacity").toInt(maskOpacity), 0, 100);
+    const int width = o.value("maskOutlineWidth").toInt(maskOutlineWidth);
+    maskOutlineWidth = width >= 10 ? 10 : width >= 5 ? 5 : 2;
+    colour("maskOutlineColor", maskOutlineColor);
+    maskSnap = o.value("maskSnap").toBool(maskSnap);
 }
 
 void Settings::save() const {
     QJsonObject screens;
     for (auto it = pictures.begin(); it != pictures.end(); ++it) screens.insert(it.key(), toJson(it.value()));
+    QJsonObject masked;
+    for (auto it = masks.begin(); it != masks.end(); ++it) masked.insert(it.key(), mask::toJson(it.value()));
+    QJsonArray maskSets;
+    for (const mask::Preset& p : maskPresets) {
+        QJsonObject one = mask::toJson(p.set);
+        one.insert("name", p.name);
+        maskSets << one;
+    }
     QJsonObject marks;
     for (auto it = trims.begin(); it != trims.end(); ++it) marks.insert(it.key(), QJsonArray{it->in, it->out});
     QJsonObject moved;
@@ -180,10 +198,9 @@ void Settings::save() const {
         {"language", language},
         {"defaultFolder", defaultFolder},
         {"lastFolder", lastFolder},
-        {"controlsHeight", controlsHeight},
         {"seeThroughBar", seeThroughBar},
         {"seeThroughWindows", seeThroughWindows},
-        {"askOnClose", askOnClose},
+        {"askBeforeClosing", askOnClose},
         {"checkDefault", checkDefault},
         {"pictureSeconds", pictureSeconds},
         {"endWarning", endWarning},
@@ -201,6 +218,13 @@ void Settings::save() const {
         {"secondScreen", static_cast<int>(secondScreen)},
         {"outputScreen", outputScreen},
         {"screens", screens},
+        {"masks", masked},
+        {"maskPresets", maskSets},
+        {"maskDisplay", static_cast<int>(maskDisplay)},
+        {"maskOpacity", maskOpacity},
+        {"maskOutlineWidth", maskOutlineWidth},
+        {"maskOutlineColor", maskOutlineColor.name()},
+        {"maskSnap", maskSnap},
     };
     QSaveFile file(profileDir() + "/settings.json");  // an interrupted write keeps the old file
     if (!file.open(QIODevice::WriteOnly)) return;

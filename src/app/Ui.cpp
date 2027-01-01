@@ -19,6 +19,7 @@
 #include <QVBoxLayout>
 
 #include "app/AdjustPanel.h"
+#include "app/MaskEditor.h"
 #include "app/ControlBar.h"
 #include "app/Dialogs.h"
 #include "app/PanelWindow.h"
@@ -145,7 +146,7 @@ void Ui::attach(AppCore* core, Thumbnailer* thumbs) {
         if (gone != output_ && output_) return;
         QTimer::singleShot(0, this, [this] {
             core_->setKeystone(false);
-            setOutput(QGuiApplication::primaryScreen());
+            setOutput(QGuiApplication::primaryScreen(), false);  // no questions while the show goes on
             showBar(true);
         });
     });
@@ -154,9 +155,26 @@ void Ui::attach(AppCore* core, Thumbnailer* thumbs) {
 
 bool Ui::dual() const { return panel_ && panel_->isVisible(); }
 
-void Ui::setOutput(QScreen* screen) {
+void Ui::setOutput(QScreen* screen, bool askMasks) {
     output_ = screen;
+    // Masks belong to a screen; a screen without any may take those of the one that is left.
+    const mask::Set left = core_->masks();
+    const bool offer = askMasks && !offscreen_ && !core_->screenName().isEmpty() && core_->screenName() != screen->name() &&
+                       !left.shapes.isEmpty() && core_->settings().masks.value(screen->name()).shapes.isEmpty();
     core_->setScreenName(screen->name());
+    if (offer)
+        QTimer::singleShot(0, this, [this, left, name = screen->name()] {
+            if (core_->screenName() != name || !core_->masks().shapes.isEmpty()) return;
+            QMessageBox box(QMessageBox::Question, "WallPlayer", T("This screen has no masks. Copy the masks of the previous screen to it?"));
+            auto* yes = box.addButton(T("Copy the masks"), QMessageBox::YesRole);
+            box.setEscapeButton(box.addButton(T("No"), QMessageBox::NoRole));
+            box.setDefaultButton(yes);
+            box.setWindowFlag(Qt::WindowStaysOnTopHint);
+            box.exec();
+            if (box.clickedButton() != yes || core_->screenName() != name) return;
+            core_->newMaskStep();
+            core_->setMasks(left);
+        });
     video_->setScreen(screen);
     if (!simulated_.isEmpty()) core_->simulate(area().size());
     video_->setGeometry(area());
@@ -182,13 +200,13 @@ void Ui::moveTo(int number) {
     core_->saveLater();
     if (prompt_) prompt_->hide();
     if (screen == output_) return;
-    const bool geometry = core_->keystone(), tab = dual() && !floating() && panel_->geometryShown();
+    const bool geometry = core_->keystone();
     core_->setKeystone(false);  // the corners belong to the monitor that is being left
     setOutput(screen);
     // Without the panel the buttons live in the bar over the picture.
     if (!dual()) showBar(true);
     // Corner editing that was open goes on, now on the new monitor.
-    if (geometry || tab) QTimer::singleShot(50, this, [this] { showAdjust(true, true); });
+    if (geometry) QTimer::singleShot(50, this, [this] { showAdjust(true, true); });
 }
 
 void Ui::forcePanel() {
@@ -231,18 +249,23 @@ void Ui::place() {
     put(playlist_, "playlist", {s.right() + 1 - PlaylistView::usualWidth - 24, top, PlaylistView::usualWidth, height}, s);
     // As tall as the open tab needs. The top stays in place when the tab changes.
     const int wanted = adjustPanel_->wantedHeight() + adjust_->layout()->itemAt(0)->sizeHint().height();
+    // The masks need room for their drawing, and the drawing must not show the picture through it.
+    const bool masks = adjustPanel_->currentIndex() == 2;
+    adjust_->setWindowOpacity(masks || !core_->settings().seeThroughWindows ? 1.0 : seeThrough);
     if (floating()) {
         const QRect room = panel_->room();
-        put(adjust_, "picturePanel", {room.left() + 12, room.top() + 12, std::min(640, std::max(560, room.width() - 24)),
-                                      std::min(wanted, room.height() - 24)}, panel_->screen()->geometry());
+        const int width = masks ? std::max(560, room.width() - 24) : std::min(640, std::max(560, room.width() - 24));
+        put(adjust_, "picturePanel", {room.left() + 12, room.top() + 12, width,
+                                      masks ? room.height() - 24 : std::min(wanted, room.height() - 24)}, panel_->screen()->geometry());
         return;
     }
-    const int full = std::min(590, height);
-    put(adjust_, "picture", {s.left() + 24, top + height - full, 640, std::min(wanted, full)}, s);
+    const int full = masks ? height : std::min(590, height);
+    const int width = masks ? std::clamp(s.width() - 48, 640, 1100) : 640;
+    put(adjust_, "picture", {s.left() + 24, top + height - full, width, masks ? full : std::min(wanted, full)}, s);
     shade();
 }
 
-bool Ui::floating() const { return dual() && panel_->floating(); }
+bool Ui::floating() const { return dual(); }  // the panel has no room of its own for them
 
 void Ui::put(QWidget* window, const QString& key, QRect usual, const QRect& s) {
     const auto& moved = core_->settings().windows;
@@ -282,7 +305,8 @@ void Ui::applyLook() {
 
 void Ui::retranslate() {
     const bool bar = bar_->isVisible(), list = playlist_->isVisible(), adjust = adjust_->isVisible();
-    const bool settings = settings_->isVisible(), panel = dual(), geometry = adjustPanel_->currentIndex() == 1;
+    const bool settings = settings_->isVisible(), panel = dual();
+    const int tab = adjustPanel_->currentIndex();
     core_->setKeystone(false);
     for (QWidget* w : {bar_, playlist_, adjust_, settings_, prompt_, static_cast<QWidget*>(panel_)}) delete w;
     prompt_ = nullptr;
@@ -293,7 +317,7 @@ void Ui::retranslate() {
     if (bar) showBar(true);
     if (list) showPlaylist(true);
     // The panel has its measures only after it is laid out.
-    if (adjust) QTimer::singleShot(panel ? 50 : 0, this, [this, geometry] { showAdjust(true, geometry); });
+    if (adjust) QTimer::singleShot(panel ? 50 : 0, this, [this, tab] { showAdjust(true, tab); });
     if (settings) showSettings(true);
 }
 
@@ -366,19 +390,16 @@ void Ui::showPlaylist(bool on) {
     playlist_->setVisible(on);
 }
 
-void Ui::showAdjust(bool on, bool geometry) {
-    if (dual() && !floating()) {  // its tabs are always open there
-        panel_->showAdjust(on && geometry);
-        return;
-    }
+void Ui::showAdjust(bool on, int tab) {
+    const bool geometry = tab == 1;
     // Over the full screen picture it stays on top; beside the panel it goes with the panel.
     if (const bool top = !dual(); adjust_->windowFlags().testFlag(Qt::WindowStaysOnTopHint) != top) {
         adjust_->setWindowFlag(Qt::WindowStaysOnTopHint, top);
         adjust_->winId();
         adjust_->windowHandle()->setTransientParent(top ? nullptr : panel_->windowHandle());
     }
+    if (on) adjustPanel_->setCurrentIndex(tab);
     place();
-    if (on) geometry ? adjustPanel_->showGeometry() : adjustPanel_->showColour();
     adjust_->setVisible(on);
     core_->setKeystone(on && geometry);
     // In keystone mode the crosshair on the output is the pointer.
@@ -398,17 +419,26 @@ void Ui::perform(Action action) {
         showPlaylist(!playlist_->isVisible());
         break;
     case Action::Colour:
-    case Action::Geometry: {
-        const bool geometry = action == Action::Geometry;
-        if (dual() && !floating()) {
-            panel_->showAdjust(geometry && !core_->keystone());
-            break;
-        }
+    case Action::Geometry:
+    case Action::Masks: {
+        const int tab = action == Action::Colour ? 0 : action == Action::Geometry ? 1 : 2;
         if (!dual() && !bar_->isVisible()) showBar(true);
-        const bool open = adjust_->isVisible() && adjustPanel_->currentIndex() == (geometry ? 1 : 0);
-        showAdjust(!open, geometry);
+        const bool open = adjust_->isVisible() && adjustPanel_->currentIndex() == tab;
+        showAdjust(!open, tab);
         break;
     }
+    case Action::DuplicateMask:  // only while the masks are edited
+        if (MaskEditor* masks = MaskEditor::active()) masks->duplicate();
+        break;
+    case Action::GroupMasks:
+        if (MaskEditor* masks = MaskEditor::active()) masks->group();
+        break;
+    case Action::UngroupMasks:
+        if (MaskEditor* masks = MaskEditor::active()) masks->ungroup();
+        break;
+    case Action::RenameMask:
+        if (MaskEditor* masks = MaskEditor::active()) masks->rename();
+        break;
     case Action::PlaySelected: {  // never stops or restarts what is on the screen
         const PlaylistView* list = shownList();
         const int row = list ? list->highlighted() : -1;
@@ -450,10 +480,11 @@ void Ui::perform(Action action) {
 }
 
 bool Ui::key(QKeyEvent* e) {
+    // While the masks are edited, the drawing takes its keys first: Delete, Enter, Esc, arrows.
+    if (MaskEditor* masks = MaskEditor::active(); masks && masks->key(e)) return true;
     if (e->key() == Qt::Key_Escape) {  // closes panels, then the bar; never leaves full screen
         if (settings_->isVisible()) showSettings(false);
         else if (adjust_->isVisible()) showAdjust(false, false);
-        else if (dual()) panel_->showAdjust(false);
         else if (playlist_->isVisible()) showPlaylist(false);
         else if (bar_->isVisible()) showBar(false);
         return true;
@@ -499,10 +530,14 @@ bool Ui::eventFilter(QObject* watched, QEvent* event) {
         return false;
     }
     // What one press of the mouse or a row of keys changes is one step for Undo.
+    if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::Wheel) core_->newMaskStep();
     if (event->type() == QEvent::MouseButtonPress) core_->newStep();
     if (event->type() == QEvent::Wheel) core_->newStep(true);
     if (event->type() != QEvent::KeyPress) return false;
-    if (!static_cast<QKeyEvent*>(event)->isAutoRepeat()) core_->newStep(true);
+    if (!static_cast<QKeyEvent*>(event)->isAutoRepeat()) {
+        core_->newStep(true);
+        core_->newMaskStep();
+    }
     if (qobject_cast<QMenu*>(QApplication::activePopupWidget())) return false;  // a menu has its own keys
     // Widgets and the video window only; dialogs keep their own keys.
     if (!watched->isWidgetType() && watched != video_) return false;

@@ -24,12 +24,12 @@ public:
     ~Ui() override;
     void attach(AppCore* core, Thumbnailer* thumbs);
 
-    void setOutput(QScreen* screen);
+    void setOutput(QScreen* screen, bool askMasks = true);  // askMasks: offer the masks of the screen left
     void askSecondScreen(QScreen* screen);
     void askDefaultPlayer();  // at start, if the person wants to be asked
     void showBar(bool on);
     void showPlaylist(bool on);
-    void showAdjust(bool on, bool geometry);
+    void showAdjust(bool on, int tab);  // 0 colour, 1 geometry, 2 masks
     void showSettings(bool on);
     bool dual() const;
     QList<QWidget*> visibleWindows() const;  // for the screenshots

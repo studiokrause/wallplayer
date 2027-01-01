@@ -121,7 +121,7 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent)
                            Action::Next, Action::Loop};
     if (withHide) playback << Action::Playlist;
     group(QColor(0x4aa3f0), playback);
-    group(QColor(0xb98be0), {Action::Colour, Action::Geometry, Action::TestCard, Action::Blackout});
+    group(QColor(0xb98be0), {Action::Colour, Action::Geometry, Action::Masks, Action::TestCard, Action::Blackout});
     group(QColor(0xdcb354), {Action::Screens});
     if (withHide) group(QColor(0x8c8c8c), {Action::ToggleUi});
     group(QColor(0xe06060), {Action::Quit});
@@ -130,6 +130,7 @@ ControlBar::ControlBar(AppCore* core, bool withHide, QWidget* parent)
     connect(core_, &AppCore::changed, this, &ControlBar::refresh);
     connect(core_, &AppCore::shortcutsChanged, this, &ControlBar::refresh);
     connect(core_, &AppCore::pictureChanged, this, &ControlBar::refresh);  // moved to another monitor
+    connect(core_, &AppCore::masksChanged, this, &ControlBar::refresh);
     connect(qApp, &QGuiApplication::screenAdded, this, &ControlBar::refresh);
     connect(qApp, &QGuiApplication::screenRemoved, this, &ControlBar::refresh, Qt::QueuedConnection);
     duplicated_ = Displays::duplicated();
@@ -335,6 +336,12 @@ void ControlBar::refresh() {
         case Action::Playlist: icon = Icon::Playlist; caption = T("Playlist"); break;
         case Action::Colour: icon = Icon::Sliders; caption = T("Colour"); break;
         case Action::Geometry: icon = Icon::Corners; caption = T("Geometry"); break;
+        case Action::Masks:
+            icon = Icon::Masks;
+            caption = T("Masks");
+            // Outlines and see-through masks are for setting up: the button warns until the show.
+            if (s.maskDisplay == mask::Display::Outlines || s.maskDisplay == mask::Display::Translucent) accent = Theme::orange;
+            break;
         case Action::TestCard:
             icon = Icon::TestCard;
             caption = core_->testCard() == render::TestCard::Grid     ? T("Grid")
@@ -376,6 +383,7 @@ void ControlBar::refresh() {
         case Action::Loop: hint = "Click to change: the whole list, one file, no loop"; break;
         case Action::Playlist: hint = "Add, remove and reorder files"; break;
         case Action::TestCard: hint = "Click to change: grid, colours, back to the video"; break;
+        case Action::Masks: hint = "Black out parts of the picture with shapes and images"; break;
         case Action::Blackout: hint = "Fades the picture to black and back; playback and sound go on"; break;
         case Action::ToggleUi: hint = "Hide all controls; the same key or a double click brings them back"; break;
         default: break;

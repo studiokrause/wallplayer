@@ -11,6 +11,7 @@
 #include <memory>
 #include <wrl/client.h>
 
+#include "core/Masks.h"
 #include "render/SourceRenderer.h"
 #include "render/Warp.h"
 
@@ -38,9 +39,11 @@ public:
 
     void setActive(int index);  // show this player's picture
     void setParams(const render::ViewParams& params);
+    void setMasks(std::shared_ptr<const mask::Bitmap> masks);  // null: none
     void redraw();              // the window was exposed or resized
     void setBlank(bool blank);  // black output (stopped)
-    void setPreview(bool on);   // send a small copy of the output about 15 times a second
+    // Send a small copy of the output about 15 times a second, while anyone wants it: 0 the panel, 1 the masks.
+    void setPreview(bool on, int reason = 0);
     void requestGrab();  // the next output frame is sent with grabbed()
     FrameStats takeStats();
 
@@ -72,6 +75,7 @@ private:
     // The output and the preview keep a card each, drawn for their pixels: thin lines survive. Null = failed.
     ID3D11ShaderResourceView* testCard(bool forPreview, QSize video, QSize screen, QSize& size, render::ViewParams& params);
     bool resizeOutput();
+    void updateMasks();  // the newest bitmap into a texture
     bool update(Source& source);
     void frameReady();
 
@@ -97,12 +101,16 @@ private:
     float light_ = 1;  // of the output: 0 = blackout
     qint64 lastLightNs_ = 0;
     QSize outputSize_;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> maskView_;
+    float maskOutside_ = 1;
 
     QMutex mutex_;
     QWaitCondition condition_;
     bool quit_ = false, pending_ = false, blank_ = false, previewOn_ = false, grab_ = false, frame_ = false;
-    int active_ = 0;
+    int active_ = 0, previewReasons_ = 0;
     render::ViewParams params_;
+    std::shared_ptr<const mask::Bitmap> masks_;
+    bool masksChanged_ = false;
 
     FrameStats stats_;
     double videoMs_ = 0, presentSumMs_ = 0;

@@ -8,6 +8,7 @@
 
 #include "core/Engine.h"
 #include "core/FileTypes.h"
+#include "core/Masks.h"
 #include "core/Trim.h"
 #include "render/Warp.h"
 
@@ -40,11 +41,10 @@ struct Settings {
 
     QString language = "en";
     QString lastFolder;     // where media came from the last time
-    int controlsHeight = 520;  // colour and geometry controls on the two-screen panel
     QString defaultFolder;  // for the file windows, empty = where the last one was
     QHash<QString, QStringList> shortcuts;  // keys that differ from the defaults, by name of the action
     bool seeThroughBar = true, seeThroughWindows = true;
-    bool askOnClose = false;
+    bool askOnClose = true;
     bool checkDefault = false;  // at start, ask to be the default player
     int pictureSeconds = 10;
     int endWarning = 10;  // seconds before the end of a file when its progress turns red; 0: never
@@ -64,6 +64,13 @@ struct Settings {
     SecondScreen secondScreen = SecondScreen::Ask;
     QString outputScreen;              // screen name, empty = primary
     QHash<QString, Picture> pictures;  // by screen name
+    QHash<QString, mask::Set> masks;   // by screen name
+    QList<mask::Preset> maskPresets;
+    mask::Display maskDisplay = mask::Display::On;
+    int maskOpacity = 50;      // percent of the covering shown while translucent
+    int maskOutlineWidth = 2;  // pixels: 2, 5 or 10
+    QColor maskOutlineColor{0x00, 0xe0, 0xff};
+    bool maskSnap = true;  // edges, middles and points pull what is dragged in the masks editor
     QHash<QString, Trim> trims;        // In and Out points by file path
     QHash<QString, QPoint> windows;    // overlay windows dragged elsewhere, from the screen's corner
 

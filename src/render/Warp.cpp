@@ -23,6 +23,10 @@ struct Constants {
     float screenSize[2];
     float light, padding;
     float movedColor[4], pictureColor[4];
+    float maskFromScreen[3][4];  // output pixel -> masks (screen fractions)
+    float maskColor[4];
+    int maskMode;
+    float maskOpacity, maskOutside, maskReach;
 };
 
 const char* kShader = R"(
@@ -39,8 +43,13 @@ cbuffer Constants : register(b0) {
     float2 screenSize;
     float light;
     float4 movedColor, pictureColor;
+    float4 maskFromScreen[3];
+    float4 maskColor;
+    int maskMode;
+    float maskOpacity, maskOutside, maskReach;
 };
 Texture2D video : register(t0);
+Texture2D masks : register(t1);  // r: how much of the picture is seen, g: outlines
 SamplerState linearClamp : register(s0);
 
 static const float PI = 3.14159265358979;
@@ -152,6 +161,17 @@ float4 pixelMain(float4 position : SV_Position) : SV_Target {
         // Outside the picture stays truly black whatever the colour settings are.
         if (s.a > 0.0) color = grade(s.rgb / s.a) * s.a;
     }
+    if (maskMode > 0) {
+        float3 at = apply(maskFromScreen, pixel);
+        float2 m = float2(maskOutside, 0.0);
+        if (at.z > 0.0) {
+            float2 uv = (at.xy / at.z + maskReach) / (1.0 + 2.0 * maskReach);
+            if (all(uv >= 0.0) && all(uv <= 1.0)) m = masks.SampleLevel(linearClamp, uv, 0.0).rg;
+        }
+        if (maskMode == 1) color *= m.x;
+        else if (maskMode == 2) color = lerp(color, maskColor.rgb, m.y);
+        else color *= lerp(1.0, m.x, maskOpacity);
+    }
     if (crosshair) {
         // Where the picture really ends, and on top of that the corner that is being moved.
         if (hasVideo)
@@ -208,7 +228,7 @@ bool Warp::init(ID3D11Device* device, QString* error) {
 }
 
 void Warp::draw(ID3D11DeviceContext* context, ID3D11RenderTargetView* target, ID3D11ShaderResourceView* video,
-                QSize videoSize, QSize screen, const ViewParams& params) {
+                QSize videoSize, QSize screen, const ViewParams& params, ID3D11ShaderResourceView* masks) {
     const geom::Geometry& g = params.geometry;
     const double w = screen.width(), h = screen.height();
 
@@ -253,6 +273,20 @@ void Warp::draw(ID3D11DeviceContext* context, ID3D11RenderTargetView* target, ID
     c.screenSize[0] = float(w);
     c.screenSize[1] = float(h);
     c.light = params.light;
+    if (masks && params.maskMode > 0) {
+        geom::Mat3 toScreen = params.maskFollow ? geom::masksToScreen(g, screen) : geom::Mat3{};
+        geom::Mat3 toPixels;
+        toPixels.m = {w, 0, 0, 0, h, 0, 0, 0, 1};
+        geom::Mat3 fromPixels;
+        if (geom::invert(toPixels * toScreen, fromPixels)) {
+            setRows(c.maskFromScreen, fromPixels);
+            c.maskMode = params.maskMode;
+        }
+        put(c.maskColor, params.maskColor);
+        c.maskOpacity = params.maskOpacity;
+        c.maskOutside = params.maskOutside;
+        c.maskReach = 0.5f;  // mask::kReach
+    }
 
     // mpv leaves its own state on the shared context, so everything is set again here.
     context->ClearState();
@@ -265,7 +299,8 @@ void Warp::draw(ID3D11DeviceContext* context, ID3D11RenderTargetView* target, ID
     context->PSSetShader(pixel_.Get(), nullptr, 0);
     context->PSSetConstantBuffers(0, 1, constants_.GetAddressOf());
     context->PSSetSamplers(0, 1, sampler_.GetAddressOf());
-    context->PSSetShaderResources(0, 1, &video);
+    ID3D11ShaderResourceView* views[2] = {video, masks};
+    context->PSSetShaderResources(0, 2, views);
     context->Draw(3, 0);
     // Unbind, so mpv can render into this texture again.
     context->ClearState();

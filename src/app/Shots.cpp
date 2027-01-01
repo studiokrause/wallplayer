@@ -12,6 +12,7 @@
 #include <functional>
 #include <memory>
 
+#include "app/PanelWindow.h"
 #include "app/Ui.h"
 #include "app/VideoWindow.h"
 #include "core/AppCore.h"
@@ -50,6 +51,19 @@ void takeShots(const QString& dir, Ui& ui, AppCore& core, VideoWindow& video) {
         QCoreApplication::sendEvent(&video, &event);
     };
 
+    // The panel on the first screen with the windows over it.
+    const auto panelShot = [&ui, dir](const QString& file) {
+        for (QWidget* top : QApplication::topLevelWidgets())
+            if (top->isVisible() && dynamic_cast<PanelWindow*>(top)) {
+                QImage image = top->grab().toImage();
+                QPainter p(&image);
+                for (QWidget* w : ui.visibleWindows())
+                    if (w != top) p.drawPixmap(w->geometry().topLeft() - top->mapToGlobal(QPoint(0, 0)), w->grab());
+                p.end();
+                image.save(dir + "/" + file + ".png");
+                return;
+            }
+    };
     auto steps = std::make_shared<QList<Step>>(QList<Step>{
         {3500, [grab] { grab("1-clean"); }},
         {300,
@@ -103,11 +117,31 @@ void takeShots(const QString& dir, Ui& ui, AppCore& core, VideoWindow& video) {
              ui.forcePanel();
              core.command(Action::Geometry);
          }},
-        {1500,
-         [&ui, dir] {
-             for (QWidget* w : QApplication::topLevelWidgets())
-                 if (w->isVisible() && w->width() > 1200 && w->height() > 700) w->grab().save(dir + "/7-panel.png");
-             Q_UNUSED(ui);
+        {1500, [panelShot] { panelShot("7-panel"); }},
+        {300,
+         [&core] {
+             // Masks as they are set up: seen through, over the picture in the preview.
+             mask::Set set;
+             mask::Shape band = mask::rectangle("Band");
+             band.box = {0.05, 0.64, 0.9, 0.28};
+             band.feather = 30;
+             mask::Shape window = mask::ellipse("Window");
+             window.additive = true;
+             window.box = {0.42, 0.56, 0.16, 0.3};
+             mask::Shape roof = mask::rectangle("Roof");
+             roof.box = {-0.1, -0.15, 0.5, 0.3};
+             roof.rotate(-12, roof.box.center(), 16.0 / 9);
+             set.shapes << band << window << roof;
+             core.setMasks(set);
+             core.setMaskDisplay(mask::Display::Translucent);
+             core.command(Action::Masks);
+         }},
+        {2000, [panelShot] { panelShot("9-masks"); }},
+        {300,
+         [&core] {
+             core.setMasks({});
+             core.setMaskDisplay(mask::Display::On);
+             core.command(Action::Masks);
          }},
         {300, [&core] { core.command(Action::AppSettings); }},
         {800,

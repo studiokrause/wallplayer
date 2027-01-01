@@ -116,6 +116,17 @@ void paintIcon(QPainter& p, Icon icon, QPointF c, const QColor& color) {
         for (const QPointF& corner : frame) p.drawEllipse(corner, 2.6, 2.6);
         break;
     }
+    case Icon::Masks: {  // a covered frame with a shape cut out of it
+        QPainterPath cover;
+        cover.setFillRule(Qt::OddEvenFill);
+        cover.addRect(QRectF(-10.5, -7.5, 21, 15));
+        cover.addPolygon(QPolygonF{{-6, 4.5}, {-2, -4.5}, {7.5, -2}, {5, 4.5}});
+        cover.closeSubpath();
+        p.setPen(Qt::NoPen);
+        p.setBrush(color);
+        p.drawPath(cover);
+        break;
+    }
     case Icon::TestCard:
         p.setPen(QPen(color, 1.6, Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin));
         p.setBrush(Qt::NoBrush);

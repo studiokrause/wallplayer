@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(WallPlayer VERSION 1.7.0 LANGUAGES CXX)
+project(WallPlayer VERSION 2.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -22,6 +22,7 @@ add_executable(WallPlayer
     "${CMAKE_BINARY_DIR}/version.rc"
     src/app/AdjustPanel.cpp
     src/app/ControlBar.cpp
+    src/app/MaskEditor.cpp
     src/app/PanelWindow.cpp
     src/app/PlaylistView.cpp
     src/app/SettingsPanel.cpp
@@ -39,6 +40,7 @@ add_executable(WallPlayer
     src/core/Engine.cpp
     src/core/FileTypes.cpp
     src/core/Lang.cpp
+    src/core/Masks.cpp
     src/core/Settings.cpp
     src/core/Thumbnailer.cpp
     src/media/MpvPlayer.cpp
@@ -66,9 +68,15 @@ target_link_libraries(geometry_test PRIVATE Qt6::Core Qt6::Test)
 target_compile_options(geometry_test PRIVATE /W4 /utf-8 /permissive-)
 add_test(NAME geometry COMMAND geometry_test)
 
-add_executable(paths_test tests/paths_test.cpp src/app/Shortcuts.cpp src/core/FileTypes.cpp src/core/Settings.cpp)
+add_executable(paths_test tests/paths_test.cpp src/app/Shortcuts.cpp src/core/FileTypes.cpp src/core/Masks.cpp src/core/Settings.cpp)
 target_include_directories(paths_test PRIVATE src)
 target_link_libraries(paths_test PRIVATE Qt6::Core Qt6::Gui Qt6::Test d3d11 shlwapi)
 target_compile_definitions(paths_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(paths_test PRIVATE /W4 /utf-8 /permissive-)
 add_test(NAME paths COMMAND paths_test)
+
+add_executable(masks_test tests/masks_test.cpp src/core/Masks.cpp)
+target_include_directories(masks_test PRIVATE src)
+target_link_libraries(masks_test PRIVATE Qt6::Core Qt6::Gui Qt6::Test)
+target_compile_options(masks_test PRIVATE /W4 /utf-8 /permissive-)
+add_test(NAME masks COMMAND masks_test)

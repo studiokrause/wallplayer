@@ -33,6 +33,13 @@ struct Mat3 {
     }
 };
 
+inline Mat3 operator*(const Mat3& a, const Mat3& b) {  // b first, then a
+    Mat3 r;
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) r.m[i * 3 + j] = a.m[i * 3] * b.m[j] + a.m[i * 3 + 1] * b.m[3 + j] + a.m[i * 3 + 2] * b.m[6 + j];
+    return r;
+}
+
 inline double determinant(const Mat3& a) {
     const auto& m = a.m;
     return m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) +
@@ -133,6 +140,21 @@ inline Mat3 pictureToSource(const Geometry& g) {
     Mat3 r;
     r.m = {x.x(), y.x(), o.x(), x.y(), y.y(), o.y(), 0, 0, 1};
     return r;
+}
+
+// Where a point of the masks (screen fractions) lands on the output (fractions). The masks are treated
+// as a picture of the screen's own size, never cropped, so they move with scale, shift, rotation,
+// mirroring and the corners exactly as the video does.
+inline Mat3 masksToScreen(const Geometry& g, QSizeF screen) {
+    Geometry own = g;
+    own.cropLeft = own.cropTop = own.cropRight = own.cropBottom = 0;
+    const QRectF fit = fitRect(own, screen, screen);
+    Mat3 shown;  // masks -> shown picture
+    if (fit.isEmpty() || !invert(pictureToSource(own), shown)) return {};
+    Mat3 place;
+    place.m = {fit.width() / screen.width(), 0, fit.x() / screen.width(), 0, fit.height() / screen.height(),
+               fit.y() / screen.height(), 0, 0, 1};
+    return squareToQuad(g.corners) * (place * shown);
 }
 
 }  // namespace geom

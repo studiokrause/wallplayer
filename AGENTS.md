@@ -5,7 +5,8 @@ The owner writes in Polish and is answered in Polish. Everything in the reposito
 ## What it is
 
 A full screen video player for projectors on Windows. C++20, Qt 6 Widgets, libmpv rendering through
-Direct3D 11 into textures, one HLSL shader for geometry and colour.
+Direct3D 11 into textures, one HLSL shader for geometry, colour and masks. Slogan: "The missing link between the
+source and the projector".
 
 ## Rules agreed with the owner
 
@@ -14,7 +15,7 @@ Direct3D 11 into textures, one HLSL shader for geometry and colour.
   Polish characters. No private e-mail address anywhere. Authors: "Studio Krause + Claude".
 - Release descriptions start with:
   `> **Always check for the latest version** - we keep fixing bugs and adding new features: [all releases](https://github.com/studiokrause/wallplayer/releases)`
-- Versions from 1.0, every next release adds 0.1; tags `vx.y`. `scripts/package.ps1` makes the ZIP and
+- Versions from 1.0, every next release adds 0.1 (the masks came out as 2.0 by the owner's choice); tags `vx.y`. `scripts/package.ps1` makes the ZIP and
   `scripts/installer.ps1` the installer, both attached to every release; the version comes from `CMakeLists.txt`. Open work is in `docs/TODO.md`.
 - Every visible string goes through `T("…")` with a row in `src/core/Lang.cpp` (EN, PL, DE, ES, IT, FR).
 - No splash screen. The look follows ISO Recorder and ISO GrowingPlayer.
@@ -25,6 +26,10 @@ Direct3D 11 into textures, one HLSL shader for geometry and colour.
 
 - `src/media` one mpv instance; `src/core` two-instance engine, state, settings, translations, thumbnails;
   `src/render` render thread and shader; `src/app` windows and widgets.
+- Masks: `src/core/Masks.*` holds the shapes (in fractions of the screen, reaching `kReach` = half a screen beyond
+  each edge), SVG import, JSON and `compose()`, which draws the set on the CPU into an R8G8 bitmap (R: how much is
+  seen, G: outline) that the shader reads. `src/app/MaskEditor.*` is the canvas, the list and the buttons.
+  `tests/masks_test.cpp` covers the geometry, SVG, JSON and turning.
 - `src/app/Shots.cpp`: `WallPlayer --screen 1 --mute --shots <dir> <media folder>` saves pictures of the
   interface without taking the keyboard. `--log <file> --seconds n` measures playback.
 
@@ -42,8 +47,19 @@ Direct3D 11 into textures, one HLSL shader for geometry and colour.
 - A media file given to the program is not looked up on the GUI thread: an unreachable share would freeze it.
 - Keys live in `src/app/Shortcuts.cpp` only: buttons, tab titles and tooltips take them from `Shortcuts::label`.
   Never write a key into a visible text.
-- `PanelWindow::arrange()` moves the same widgets between the landscape layout and the portrait one
-  (buttons in a column, colour and geometry in the floating window). The owner rejected six three-column layouts.
+- `PanelWindow::arrange()` moves the same widgets between the landscape layout and the portrait one (buttons in a
+  column). Colour, geometry and masks are always in the floating window with two screens, as the owner wants.
+  The owner rejected six three-column layouts.
+- Masks are per screen (`Settings::masks`, keyed by the screen name); `Ui::setOutput` asks to copy them to a screen
+  without any. Members of a group are kept next to each other in the list (`keepTogether`).
+- The mask list is a `QTreeWidget` rebuilt only when names, groups or order change: a rebuild on every selection
+  change loses the Shift anchor. List actions from `itemChanged` and double clicks run deferred (`QTimer` 0).
+- Turning a shape works in output pixels (`mask::turn` with the screen aspect), otherwise a square turned by 90°
+  on 16:9 is no longer square. Images keep their box and get `angle` and `aspect`.
+- `--shots` runs offscreen; there `mapToGlobal` of a hidden window is off, so composed pictures take the position
+  of each window against `top->mapToGlobal(QPoint(0, 0))`.
+- A quote left in the system PATH (`C:\Program Files\GitHub CLI"`) broke `VsDevCmd`; `scripts/build.ps1` strips
+  quotes from PATH. moc does not take raw string literals with parentheses in some headers: keep them in `.cpp`.
 - File icons come from `scripts/file-icons.py` (`res/filetypes/`, `res/filetypes.rc`); run it again after
   changing the extension lists in `src/core/FileTypes.cpp`, their order gives the resource ids.
 - `tests/paths_test.cpp` writes the registration under `HKCU\Software\WallPlayer-selftest` only.

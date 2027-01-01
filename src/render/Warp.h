@@ -35,6 +35,12 @@ struct ViewParams {
     TestCard testCard = TestCard::None;  // shown in place of the video
     bool blackout = false;               // the output fades to black
     float light = 1;                     // of the whole output; the render thread fades it
+    // Masks: 0 none, 1 shown, 2 outlines over the whole picture, 3 see-through.
+    int maskMode = 0;
+    bool maskFollow = true;  // through the geometry, or fixed in output pixels
+    float maskOpacity = 0.5f;  // of the covering while see-through
+    QColor maskColor{0x00, 0xe0, 0xff};  // of the outlines
+    float maskOutside = 1;  // beyond the mask texture; the render thread sets it
 };
 
 // Draws the video texture to the output with crop, rotation, flip, corner pin, filter and colour
@@ -44,7 +50,7 @@ public:
     bool init(ID3D11Device* device, QString* error);
     // Draws into the given target. A null video means a black screen.
     void draw(ID3D11DeviceContext* context, ID3D11RenderTargetView* target, ID3D11ShaderResourceView* video,
-              QSize videoSize, QSize screen, const ViewParams& params);
+              QSize videoSize, QSize screen, const ViewParams& params, ID3D11ShaderResourceView* masks = nullptr);
 
 private:
     Microsoft::WRL::ComPtr<ID3D11VertexShader> vertex_;

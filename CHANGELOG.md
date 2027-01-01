@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.0 - 2027-01-01
+
+- Masks (K): shapes that black out parts of the output or bring the picture back, in a third tab beside colour
+  and geometry. Rectangles, ellipses, polygons drawn point by point, shapes from SVG files (curves flattened; several
+  shapes come in as a group) and PNG or JPG images (transparency or the red, green or blue channel, with "Invert").
+- Each shape covers or shows, the top layer wins; a soft edge in pixels of the output; shapes can be hidden,
+  reordered, renamed, duplicated (Ctrl+D), grouped (Ctrl+G, Ctrl+Shift+G) and deleted, several at once.
+- Editing: move, scale and turn (round handle, Shift for 15°), points dragged, added and removed; snapping to the
+  screen, other shapes and their points (Alt places freely); a menu under the right mouse button on the drawing
+  and the list. The view reaches half a screen beyond each edge.
+- The output shows masks off, on, as outlines (colour and 2, 5 or 10 px) or see-through with a set darkness.
+- Masks follow the corner pin, scale, shift, rotation and mirroring, or stay on the output pixels.
+- Undo for masks (20 steps) while their tab is open, and presets of whole mask sets. Masks are kept for every
+  screen; moving to a screen without masks asks whether to copy them.
+- With two screens, colour, geometry and masks always open in a floating window over the preview, also with a
+  landscape output; the panel gives the preview the room.
+- The program asks before closing again (on at first; the setting went back to on for everyone).
+- New slogan: "The missing link between the source and the projector".
+
 ## 1.7 - 2026-12-15
 
 - Control panel for a portrait output: the playlist, a preview almost as high as the window, and all buttons in one

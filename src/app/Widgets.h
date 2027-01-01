@@ -9,7 +9,7 @@ QIcon undoIcon(bool redo);  // an arrow back, or forward
 QIcon linkIcon();  // two links of a chain, dark while the button is on
 
 enum class Icon { Play, Stop, Pause, Back, Forward, Previous, Next, Loop, Mute, Playlist, FullScreen,
-                  Hide, Monitor, Open, Close, Gear, Sliders, Corners, TestCard, Blackout };
+                  Hide, Monitor, Open, Close, Gear, Sliders, Corners, Masks, TestCard, Blackout };
 
 QPixmap iconOf(Icon icon, const QColor& color, int height);  // for places that are not a ControlButton
 

@@ -26,6 +26,38 @@ void RenderThread::redraw() {
     condition_.wakeAll();
 }
 
+void RenderThread::setMasks(std::shared_ptr<const mask::Bitmap> masks) {
+    QMutexLocker lock(&mutex_);
+    masks_ = std::move(masks);
+    masksChanged_ = pending_ = true;
+    condition_.wakeAll();
+}
+
+void RenderThread::updateMasks() {
+    std::shared_ptr<const mask::Bitmap> bitmap;
+    {
+        QMutexLocker lock(&mutex_);
+        if (!masksChanged_) return;
+        masksChanged_ = false;
+        bitmap = masks_;
+    }
+    maskView_.Reset();
+    if (!bitmap || bitmap->size.isEmpty()) return;
+    D3D11_TEXTURE2D_DESC desc{};
+    desc.Width = bitmap->size.width();
+    desc.Height = bitmap->size.height();
+    desc.MipLevels = desc.ArraySize = 1;
+    desc.Format = DXGI_FORMAT_R8G8_UNORM;
+    desc.SampleDesc.Count = 1;
+    desc.Usage = D3D11_USAGE_IMMUTABLE;
+    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    const D3D11_SUBRESOURCE_DATA data{bitmap->pixels.constData(), UINT(bitmap->size.width() * 2), 0};
+    ComPtr<ID3D11Texture2D> texture;
+    if (SUCCEEDED(device_->CreateTexture2D(&desc, &data, &texture)))
+        device_->CreateShaderResourceView(texture.Get(), nullptr, &maskView_);
+    maskOutside_ = bitmap->outside;
+}
+
 void RenderThread::setActive(int index) {
     QMutexLocker lock(&mutex_);
     if (active_ != index) {
@@ -50,9 +82,10 @@ void RenderThread::setBlank(bool blank) {
     condition_.wakeAll();
 }
 
-void RenderThread::setPreview(bool on) {
+void RenderThread::setPreview(bool on, int reason) {
     QMutexLocker lock(&mutex_);
-    previewOn_ = on;
+    previewReasons_ = on ? previewReasons_ | (1 << reason) : previewReasons_ & ~(1 << reason);
+    previewOn_ = previewReasons_ != 0;
     pending_ = true;
     condition_.wakeAll();
 }
@@ -190,7 +223,7 @@ void RenderThread::drawPreview(render::Warp& warp, QSize videoSize, ID3D11Shader
             return;
     }
     if (params.testCard != render::TestCard::None) view = testCard(true, videoSize, size, videoSize, params);
-    warp.draw(context_.Get(), previewTarget_.Get(), view, videoSize, size, params);
+    warp.draw(context_.Get(), previewTarget_.Get(), view, videoSize, size, params, maskView_.Get());
     emit preview(readBack(previewTexture_.Get()));
 }
 
@@ -295,6 +328,9 @@ void RenderThread::run() {
             changed = true;
         }
         params.light = light_ * light_;  // even to the eye
+        if (changed) updateMasks();
+        params.maskOutside = maskOutside_;
+        if (!maskView_) params.maskMode = 0;
         if (!changed && !fresh[active] && !previewDue) continue;
         if (!resizeOutput()) {
             if (light_ != light) msleep(20);
@@ -319,7 +355,7 @@ void RenderThread::run() {
             }
         }
         if (params.testCard != render::TestCard::None) view = testCard(false, size, outputSize_, size, params);
-        warp.draw(context_.Get(), target_.Get(), view, size, outputSize_, params);
+        warp.draw(context_.Get(), target_.Get(), view, size, outputSize_, params, maskView_.Get());
         unlock();
         if (grab) {
             ComPtr<ID3D11Texture2D> buffer;
